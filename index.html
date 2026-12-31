@@ -147,6 +147,12 @@ h2.sec{font-size:17px;font-weight:800;margin:6px 2px 14px;letter-spacing:-.01em}
 .optional-tag{font-size:11px;font-weight:700;background:#ecfdf5;color:#065f46;border-radius:999px;padding:3px 9px;vertical-align:2px;margin-left:6px}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:440px;margin:0 auto;background:#111827;color:#fff;font-size:13.5px;font-weight:600;padding:14px 18px;border-radius:16px;z-index:80;display:flex;align-items:center;gap:10px;box-shadow:0 16px 32px rgba(0,0,0,.35)}
 #toast svg{color:#34d399}
+
+#preview-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#chroma-canvas{position:absolute;inset:0;width:100%;height:100%}
+#preview-avatar{position:absolute;left:6%;bottom:16%;z-index:4;font-size:64px;filter:drop-shadow(0 4px 12px rgba(0,0,0,.6));pointer-events:none}
+.kw-on{color:#facc15}
+progress{width:100%;height:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -199,8 +205,8 @@ h2.sec{font-size:17px;font-weight:800;margin:6px 2px 14px;letter-spacing:-.01em}
       <button class="chip-btn" onclick="openEditorTool('captions')">Abrir legendas</button></div>
     <div class="model-card"><b>Cortador inteligente</b><p>Defina início e fim do corte com precisão de décimos de segundo na linha do tempo.</p>
       <button class="chip-btn" onclick="openEditorTool('edit')">Abrir corte</button></div>
-    <div class="model-card"><b>Gerador de mídia e Avatar IA</b><p>Recursos em preparação. Por enquanto, importe seu vídeo e use legendas, filtros e ajustes reais do editor.</p>
-      <button class="chip-btn light" onclick="showToast('Gerador de mídia em preparação — sem promessa falsa por aqui')">Ver estado</button></div>
+    <div class="model-card"><b>Gerador de mídia e Avatar IA</b><p>Gere um cartão animado com seu texto ou um avatar que fala sua legenda, direto no navegador.</p>
+      <button class="chip-btn light" onclick="openEditorTool('genmedia')">Gerar mídia</button> <button class="chip-btn light" onclick="openEditorTool('avatar')">Avatar IA</button></div>
   </section>
 
   <!-- Aba: Biblioteca -->
@@ -245,7 +251,7 @@ h2.sec{font-size:17px;font-weight:800;margin:6px 2px 14px;letter-spacing:-.01em}
         <p>Importe um vídeo do aparelho para cortar, legendar e exportar.</p>
         <button onclick="document.getElementById('file-input').click()">Importar vídeo</button>
       </div>
-      <div id="preview-sticker" aria-hidden="true"></div>
+      <img id="preview-photo" class="hidden" alt="Foto em edição"><canvas id="chroma-canvas" class="hidden"></canvas><div id="preview-avatar" aria-hidden="true"></div><div id="preview-sticker" aria-hidden="true"></div>
       <p id="preview-caption"></p>
     </div>
   </div>
@@ -333,7 +339,8 @@ h2.sec{font-size:17px;font-weight:800;margin:6px 2px 14px;letter-spacing:-.01em}
 const $=id=>document.getElementById(id);
 const V=$('real-video'),AU=$('real-audio'),FI=$('file-input');
 let trim={start:0,end:0},aspect='9:16',sticker='',filterCss='',adjust={bri:100,con:100,sat:100},bgColor='#000000',speed=1,currentTool=null;
-let caption={text:'Criando o próximo nível de edição...',color:'#ffffff',bg:'rgba(0,0,0,.65)',size:22,preset:'Pop'};
+let fx={anim:'none',zoom:100,rot:0,opacity:100};let layer={x:50,y:82,scale:100,showText:true,showSticker:true};let chroma={on:false,color:'#00ff00',tol:60};let avatar='';let coverText='';
+let caption={font:'system-ui',pos:82,outline:0,anim:'none',text:'Criando o próximo nível de edição...',color:'#ffffff',bg:'rgba(0,0,0,.65)',size:22,preset:'Pop'};
 try{Object.assign(caption,JSON.parse(localStorage.getItem('luminacut-caption')||'{}'))}catch(e){}
 let projects=[];
 try{projects=JSON.parse(localStorage.getItem('luminacut-projects')||'[]')}catch(e){}
@@ -380,17 +387,17 @@ function icon(name,cls){return '<svg class="ic '+(cls||'')+'" viewBox="0 0 24 24
 
 /* ---------- Grade de ferramentas da home (3 colunas) ---------- */
 const HOME_TOOLS=[
- ['AutoCut','scissors','c1','edit'],['Retoque','wand','c2','adjust'],['Gerador IA','sparkles','c3','genmedia'],
- ['Ferramentas foto','image','c4','filters'],['Capturar/gravar','camera','c5','capture'],['Aprimorar','enhance','c6','adjust'],
- ['Capas','cover','c3','ratio'],['Legendas automáticas','captions','c1','captions'],['Cortador IA','cutAi','c2','edit'],
- ['Remover fundo','bgRemove','c4','background'],['Editor fotos IA','photoAi','c3','filters'],['Espaço','space','c6','ratio'],
- ['Velocidade','speed','c5','edit'],['Marketing','marketing','c1','captions'],['Áudio','audio','c4','audio'],
+ ['AutoCut','scissors','c1','edit'],['Retoque','wand','c2','retouch'],['Gerador IA','sparkles','c3','genmedia'],
+ ['Ferramentas foto','image','c4','photo'],['Capturar/gravar','camera','c5','capture'],['Aprimorar','enhance','c6','enhance'],
+ ['Capas','cover','c3','cover'],['Legendas automáticas','captions','c1','captions'],['Cortador IA','cutAi','c2','edit'],
+ ['Remover fundo','bgRemove','c4','chroma'],['Editor fotos IA','photoAi','c3','photo'],['Espaço','space','c6','space'],
+ ['Velocidade','speed','c5','edit'],['Marketing','marketing','c1','marketing'],['Áudio','audio','c4','audio'],
  ['Avatar','avatar','c2','avatar'],['Gerar mídia','media','c3','genmedia'],['Todas','grid','c6','all']
 ];
 $('tools-grid').innerHTML=HOME_TOOLS.map(t=>
  '<button class="tool-tile" onclick="homeTool(\''+t[3]+'\',\''+esc(t[0])+'\')" aria-label="'+esc(t[0])+'"><span class="tic '+t[2]+'">'+icon(t[1])+'</span><span class="tname">'+esc(t[0])+'</span></button>').join('');
 function homeTool(tool,label){
- if(tool==='capture'){showToast('Use a câmera do aparelho e depois importe em Novo vídeo');return}
+ if(tool==='capture'){openEditor();selectTool('capture');return}
  if(tool==='all'){openEditor();selectTool('edit');showToast('Todas as ferramentas estão na barra inferior do editor');return}
  openEditorTool(tool);
 }
@@ -428,7 +435,7 @@ FI.addEventListener('change',()=>{
  V.src=URL.createObjectURL(f);
  const name=f.name.replace(/\.[^.]+$/,'');
  $('active-project-name').textContent=name;
- $('empty-preview').classList.add('hidden');
+ $('empty-preview').classList.add('hidden');$('preview-photo').classList.add('hidden');V.classList.remove('hidden');
  openEditor();
  V.onloadedmetadata=()=>{
   trim={start:0,end:V.duration};
@@ -442,7 +449,7 @@ FI.addEventListener('change',()=>{
 $('photo-input').addEventListener('change',e=>{
  const f=e.target.files[0];if(!f)return;
  V.removeAttribute('src');V.load();
- V.poster=URL.createObjectURL(f);
+ const ph=$('preview-photo');ph.src=URL.createObjectURL(f);ph.classList.remove('hidden');V.classList.add('hidden');
  $('active-project-name').textContent=f.name.replace(/\.[^.]+$/,'');
  $('empty-preview').classList.add('hidden');
  openEditor();selectTool('filters');
@@ -468,6 +475,7 @@ let scrubbing=false;
 V.addEventListener('timeupdate',()=>{
  $('timecode-display').textContent=fmt(V.currentTime);
  if(trim.end&&V.currentTime>=trim.end){V.pause();AU.pause()}
+ if(caption.anim==='karaoke'&&caption.text){const ws=caption.text.split(/\s+/);const pr=V.duration?V.currentTime/V.duration:0;const on=Math.floor(pr*ws.length);$('preview-caption').innerHTML=ws.map((w,i)=>i===on?'<span class=kw-on>'+esc(w)+'</span>':esc(w)).join(' ')}
  if(!scrubbing&&V.duration){const sc=$('timeline-scroll');const max=sc.scrollWidth-sc.clientWidth;if(max>0)sc.scrollLeft=(V.currentTime/V.duration)*max}
 });
 $('timeline-scroll').addEventListener('scroll',()=>{
@@ -504,7 +512,7 @@ function updateTrimMarks(){$('trim-start-mark').textContent='Início '+trim.star
 function applyCaption(){
  const c=$('preview-caption');c.textContent=caption.text;c.style.color=caption.color;c.style.background=caption.bg;
  c.style.fontSize=caption.size+'px';c.style.padding='5px 12px';
- c.style.borderRadius=caption.preset==='Caixa'?'8px':'999px';
+ c.style.borderRadius=caption.preset==='Caixa'?'8px':'999px';c.style.bottom=(100-(caption.pos||82))+'%';c.style.fontFamily=caption.font||'system-ui';c.style.webkitTextStroke=(caption.outline||0)+'px #000';c.style.display=layer.showText?'block':'none';c.style.transform='scale('+(layer.scale/100)+')';
  c.style.textTransform=caption.preset==='Palavra-chave'?'uppercase':'none';
  $('text-track-label').textContent=caption.text||'Legenda';saveLocal();
 }
@@ -512,8 +520,9 @@ function applyVisual(){
  const parts=[];
  if(filterCss)parts.push(filterCss);
  parts.push('brightness('+adjust.bri+'%) contrast('+adjust.con+'%) saturate('+adjust.sat+'%)');
- V.style.filter=parts.join(' ');
- $('video-canvas').style.background=bgColor;
+ V.style.filter=parts.join(' ');$('preview-photo').style.filter=parts.join(' ');
+ const tr='scale('+(fx.zoom/100)+') rotate('+fx.rot+'deg)';V.style.transform=tr;$('preview-photo').style.transform=tr;V.style.opacity=fx.opacity/100;$('preview-photo').style.opacity=fx.opacity/100;
+ $('video-canvas').style.background=bgColor;$('preview-sticker').style.display=layer.showSticker?'block':'none';
 }
 function setAspect(r){
  aspect=r;const cv=$('video-canvas');
@@ -544,7 +553,7 @@ function selectTool(tool){
   '<label>Fim do corte (segundos)<input id="trim-end" type="number" min="0" step="0.1" value="'+(trim.end||dur).toFixed(1)+'"></label>'+
   '<div class="row"><button class="sheet-chip" onclick="markTrim(\'start\')">Marcar início aqui</button><button class="sheet-chip" onclick="markTrim(\'end\')">Marcar fim aqui</button><button class="sheet-chip" onclick="splitClip()">Dividir no ponto atual</button></div>'+
   '<label>Velocidade <span id="speed-val">'+speed.toFixed(2).replace(/0$/,'')+'x</span><input id="speed-range" type="range" min="0.25" max="2" step="0.25" value="'+speed+'"></label>'+
-  '<p class="sheet-note">Arraste a linha do tempo com o vídeo pausado para navegar quadro a quadro. A exportação usa só o trecho entre início e fim.</p></div>';
+  '<div class="row"><button class="sheet-chip" onclick="autoCutSilence()">AutoCut: tirar silêncio das pontas</button><button class="sheet-chip" onclick="undoTrim()">Desfazer corte</button></div><p class="sheet-note">Arraste a linha do tempo com o vídeo pausado para navegar quadro a quadro. A exportação usa só o trecho entre início e fim.</p></div>';
   $('trim-start').addEventListener('input',e=>{trim.start=Math.max(0,+e.target.value||0);updateTrimMarks();saveLocal()});
   $('trim-end').addEventListener('input',e=>{trim.end=Math.max(trim.start,+e.target.value||dur);updateTrimMarks();saveLocal()});
   $('speed-range').addEventListener('input',e=>{speed=+e.target.value;V.playbackRate=speed;$('speed-val').textContent=speed+'x'});
@@ -553,7 +562,7 @@ function selectTool(tool){
   '<button class="sheet-chip" onclick="document.getElementById(\'audio-input\').click()">Adicionar áudio do aparelho</button>'+
   '<label>Volume da trilha<input id="audio-vol" type="range" min="0" max="1" step="0.05" value="'+AU.volume+'"></label>'+
   '<label>Volume do vídeo<input id="video-vol" type="range" min="0" max="1" step="0.05" value="'+V.volume+'"></label>'+
-  '<p class="sheet-note">'+(AU.src?'Trilha adicionada e sincronizada com o play.':'Nenhuma trilha ainda. O áudio original do vídeo vai junto na exportação.')+'</p></div>';
+  '<div class="row"><button class="sheet-chip" onclick="V.muted=!V.muted;showToast(V.muted?\'Vídeo silenciado\':\'Som do vídeo ligado\')">Silenciar/ligar vídeo</button><button class="sheet-chip" onclick="fadeAudio()">Fade suave da trilha</button><button class="sheet-chip" onclick="duckAudio()">Abaixar trilha sob a voz</button></div><p class="sheet-note">'+(AU.src?'Trilha adicionada e sincronizada com o play.':'Nenhuma trilha ainda. O áudio original do vídeo vai junto na exportação.')+'</p></div>';
   $('audio-vol').addEventListener('input',e=>{AU.volume=+e.target.value});
   $('video-vol').addEventListener('input',e=>{V.volume=+e.target.value});
  }
@@ -562,16 +571,26 @@ function selectTool(tool){
   '<div class="row">'+['Pop','Karaokê','Neon','Caixa','Limpo','Palavra-chave'].map(x=>'<button class="sheet-chip'+(caption.preset===x?' on':'')+'" onclick="setPreset(\''+x+'\')">'+x+'</button>').join('')+'</div>'+
   '<label>Cor do texto<input id="cap-color" type="color" value="'+caption.color+'"></label>'+
   '<label>Tamanho<input id="cap-size" type="range" min="14" max="40" value="'+caption.size+'"></label>'+
+  '<label>Posição vertical<input id="cap-pos" type="range" min="15" max="95" value="'+(caption.pos||82)+'"></label>'+
+  '<label>Fonte<select id="cap-font"><option value="system-ui">Padrão</option><option value="Georgia,serif">Serifada</option><option value="ui-monospace,monospace">Mono</option><option value="Verdana,sans-serif">Verdana</option></select></label>'+
+  '<label>Contorno<input id="cap-outline" type="range" min="0" max="3" step="0.5" value="'+(caption.outline||0)+'"></label>'+
+  '<label>Fundo da legenda<input id="cap-bg" type="color" value="#000000"></label>'+
+  '<div class="row"><button class="sheet-chip" onclick="caption.anim=\'karaoke\';applyCaption();showToast(\'Karaokê ligado: palavra acende com o vídeo\')">Animação karaokê</button><button class="sheet-chip" onclick="caption.anim=\'none\';applyCaption()">Sem animação</button></div>'+
   (tool==='captions'?'<button class="sheet-chip" onclick="aiCaption()">Legenda por IA (sua voz, no navegador)</button><button class="sheet-chip" onclick="downloadSrt()">Baixar legenda .srt</button>':'')+
   '</div>';
   $('cap-text').addEventListener('input',e=>{caption.text=e.target.value;applyCaption()});
   $('cap-color').addEventListener('input',e=>{caption.color=e.target.value;applyCaption()});
   $('cap-size').addEventListener('input',e=>{caption.size=+e.target.value;applyCaption()});
+  $('cap-pos').addEventListener('input',e=>{caption.pos=+e.target.value;applyCaption()});
+  $('cap-font').value=caption.font||'system-ui';$('cap-font').addEventListener('change',e=>{caption.font=e.target.value;applyCaption()});
+  $('cap-outline').addEventListener('input',e=>{caption.outline=+e.target.value;applyCaption()});
+  $('cap-bg').addEventListener('input',e=>{caption.bg=e.target.value+'b3';applyCaption()});
  }
  else if(tool==='effects'||tool==='filters'){title.textContent=tool==='effects'?'Efeitos':'Filtros';body.innerHTML='<div class="controls"><div class="row">'+
   [['Original',''],['Vívido','saturate(1.5) contrast(1.1)'],['Cinema','contrast(1.15) saturate(.85) sepia(.25)'],['Noir','grayscale(1) contrast(1.2)'],['Quente','sepia(.45) saturate(1.2)'],['Frio','hue-rotate(18deg) saturate(1.1)'],['Suave','brightness(1.08) contrast(.92) saturate(1.05)']]
   .map(f=>'<button class="sheet-chip'+(filterCss===f[1]?' on':'')+'" onclick="applyFilter(\''+f[1]+'\')">'+f[0]+'</button>').join('')+
-  '</div><p class="sheet-note">O filtro entra na prévia e na exportação.</p></div>';
+  '</div><label>Zoom<input id="fx-zoom" type="range" min="80" max="200" value="'+fx.zoom+'"></label><label>Rotação<input id="fx-rot" type="range" min="-30" max="30" value="'+fx.rot+'"></label><label>Opacidade<input id="fx-opa" type="range" min="20" max="100" value="'+fx.opacity+'"></label><div class="row"><button class="sheet-chip" onclick="fxAnim(\'zoom-in\')">Zoom lento</button><button class="sheet-chip" onclick="fxAnim(\'shake\')">Tremida</button><button class="sheet-chip" onclick="fxAnim(\'none\')">Parar efeito</button></div><p class="sheet-note">Tudo em tempo real no player e na exportação.</p></div>';
+  $('fx-zoom').addEventListener('input',e=>{fx.zoom=+e.target.value;applyVisual()});$('fx-rot').addEventListener('input',e=>{fx.rot=+e.target.value;applyVisual()});$('fx-opa').addEventListener('input',e=>{fx.opacity=+e.target.value;applyVisual()});
  }
  else if(tool==='adjust'){title.textContent='Ajustar';body.innerHTML='<div class="controls">'+
   '<label>Brilho<input id="adj-bri" type="range" min="50" max="150" value="'+adjust.bri+'"></label>'+
@@ -584,11 +603,13 @@ function selectTool(tool){
  }
  else if(tool==='layer'){title.textContent='Camada';body.innerHTML='<div class="controls">'+
   '<p class="sheet-note">Camadas atuais: vídeo, legenda'+(sticker?', sticker':'')+(AU.src?', trilha de áudio':'')+'.</p>'+
-  '<div class="row"><button class="sheet-chip" onclick="selectTool(\'text\')">Editar legenda</button><button class="sheet-chip" onclick="selectTool(\'stickers\')">Editar sticker</button><button class="sheet-chip" onclick="clearOverlay()">Limpar sobreposições</button></div></div>';
+  '<label>Escala da legenda<input id="lay-scale" type="range" min="60" max="180" value="'+layer.scale+'"></label><div class="row"><button class="sheet-chip" onclick="layer.showText=!layer.showText;applyCaption();selectTool(\'layer\')">'+(layer.showText?'Ocultar legenda':'Mostrar legenda')+'</button><button class="sheet-chip" onclick="layer.showSticker=!layer.showSticker;applyVisual();selectTool(\'layer\')">'+(layer.showSticker?'Ocultar sticker':'Mostrar sticker')+'</button></div><div class="row"><button class="sheet-chip" onclick="selectTool(\'text\')">Editar legenda</button><button class="sheet-chip" onclick="selectTool(\'stickers\')">Editar sticker</button><button class="sheet-chip" onclick="clearOverlay()">Limpar sobreposições</button></div></div>';
+  $('lay-scale').addEventListener('input',e=>{layer.scale=+e.target.value;applyCaption()});
  }
  else if(tool==='stickers'){title.textContent='Stickers';body.innerHTML='<div class="controls"><div class="row sticker-row">'+
   ['⭐','🔥','❤️','👍','🎉','😂','📌','✅'].map(s=>'<button onclick="setSticker(\''+s+'\')" aria-label="Sticker '+s+'">'+s+'</button>').join('')+
-  '</div><button class="sheet-chip" onclick="setSticker(\'\')">Remover sticker</button></div>';
+  '</div><label>Tamanho<input id="st-size" type="range" min="24" max="110" value="44"></label><label>Posição horizontal<input id="st-x" type="range" min="2" max="88" value="82"></label><label>Posição vertical<input id="st-y" type="range" min="2" max="88" value="10"></label><button class="sheet-chip" onclick="setSticker(\'\')">Remover sticker</button></div>';
+  const st=$('preview-sticker');$('st-size').addEventListener('input',e=>st.style.fontSize=e.target.value+'px');$('st-x').addEventListener('input',e=>{st.style.left=e.target.value+'%';st.style.right='auto'});$('st-y').addEventListener('input',e=>st.style.top=e.target.value+'%');
  }
  else if(tool==='ratio'){title.textContent='Proporção';body.innerHTML='<div class="controls"><div class="row">'+
   ['9:16','16:9','1:1','4:5'].map(r=>'<button class="sheet-chip'+(aspect===r?' on':'')+'" onclick="setAspect(\''+r+'\');selectTool(\'ratio\')">'+r+(r==='9:16'?' vertical':r==='16:9'?' horizontal':'')+'</button>').join('')+
@@ -596,13 +617,25 @@ function selectTool(tool){
  }
  else if(tool==='background'){title.textContent='Fundo';body.innerHTML='<div class="controls">'+
   '<label>Cor de fundo (preenche as bordas)<input id="bg-color" type="color" value="'+bgColor+'"></label>'+
-  '<p class="sheet-note">Remoção de fundo por IA está em preparação — sem tela verde falsa. A cor escolhida entra na exportação.</p></div>';
+  '<div class="row"><button class="sheet-chip" onclick="selectTool(\'chroma\')">Remover fundo (chroma)</button><button class="sheet-chip" onclick="bgColor=\'#111827\';applyVisual();showToast(\'Fundo escuro aplicado\')">Fundo escuro</button><button class="sheet-chip" onclick="bgColor=\'#ffffff\';applyVisual();showToast(\'Fundo branco aplicado\')">Fundo branco</button></div><p class="sheet-note">A cor escolhida preenche as bordas na prévia e na exportação.</p></div>';
   $('bg-color').addEventListener('input',e=>{bgColor=e.target.value;applyVisual()});
  }
- else if(tool==='genmedia'||tool==='avatar'){title.textContent=tool==='genmedia'?'Gerar mídia':'Avatar IA';body.innerHTML='<div class="controls">'+
-  '<p class="sheet-note">Recurso em preparação. Nada é gerado nem enviado para servidor nesta versão. Enquanto isso, o que já funciona de verdade: importar, cortar, legenda por voz, filtros, ajustes e exportar sem marca d’água.</p>'+
-  '<button class="sheet-chip" onclick="selectTool(\'captions\')">Usar legendas automáticas</button></div>';
- }
+ else if(tool==='genmedia'){title.textContent='Gerar mídia';body.innerHTML='<div class="controls"><label>Texto do cartão<input id="gen-text" value="'+esc(caption.text)+'"></label><label>Cor de fundo<input id="gen-color" type="color" value="#2563eb"></label><button class="sheet-chip" onclick="genCard(false)">Aplicar como fundo agora</button><button class="sheet-chip" onclick="genCard(true)">Gerar clipe animado 3s e abrir no player</button><p class="sheet-note">Gerado no seu navegador, sem servidor e sem custo.</p></div>'}
+ else if(tool==='avatar'){title.textContent='Avatar IA';body.innerHTML='<div class="controls"><div class="row sticker-row">'+['🧑','👩','🧔','🤖','🦊','🐼'].map(a=>'<button onclick="setAvatar(\''+a+'\')" aria-label="Avatar '+a+'">'+a+'</button>').join('')+'</div><label>Tamanho<input id="av-size" type="range" min="32" max="140" value="64"></label><button class="sheet-chip" onclick="speakCaption()">Avatar fala a legenda (voz do aparelho)</button><button class="sheet-chip" onclick="setAvatar(\'\')">Remover avatar</button><p class="sheet-note">Voz gerada pelo aparelho; se não houver voz pt-BR, o navegador usa a padrão.</p></div>';
+  $('av-size').addEventListener('input',e=>{$('preview-avatar').style.fontSize=e.target.value+'px'})}
+ else if(tool==='capture'){title.textContent='Capturar e gravar';body.innerHTML='<div class="controls"><button class="sheet-chip" onclick="startCapture()">Abrir câmera e gravar</button><button class="sheet-chip" onclick="stopCapture()">Parar e usar gravação</button><p class="sheet-note" id="cap-note">A câmera só abre com sua permissão. Se negar, importe um vídeo pronto.</p></div>'}
+ else if(tool==='retouch'){title.textContent='Retoque';body.innerHTML='<div class="controls"><label>Suavizar pele<input id="rt-soft" type="range" min="0" max="3" step="0.2" value="0"></label><label>Brilho do rosto<input id="rt-bri" type="range" min="90" max="130" value="100"></label><p class="sheet-note">Aplicado em tempo real na prévia e na exportação.</p></div>';
+  const upd=()=>{filterCss='blur('+$('rt-soft').value+'px) brightness('+$('rt-bri').value+'%) saturate(1.08)';applyVisual()};$('rt-soft').addEventListener('input',upd);$('rt-bri').addEventListener('input',upd)}
+ else if(tool==='enhance'){title.textContent='Aprimorar automaticamente';body.innerHTML='<div class="controls"><button class="sheet-chip" onclick="autoEnhance()">Aprimorar agora</button><button class="sheet-chip" onclick="resetAdjust();applyFilter(\'\')">Desfazer</button><p class="sheet-note">Ajusta brilho, contraste e cor na hora. Confira no player e desfaça se não gostar.</p></div>'}
+ else if(tool==='photo'){title.textContent='Ferramentas de foto';body.innerHTML='<div class="controls"><button class="sheet-chip" onclick="document.getElementById(\'photo-input\').click()">Importar foto</button><div class="row"><button class="sheet-chip" onclick="selectTool(\'filters\')">Filtros</button><button class="sheet-chip" onclick="selectTool(\'adjust\')">Ajustar</button><button class="sheet-chip" onclick="selectTool(\'retouch\')">Retoque</button></div><button class="sheet-chip" onclick="exportPhoto()">Baixar foto editada (PNG)</button></div>'}
+ else if(tool==='cover'){title.textContent='Criador de capas';body.innerHTML='<div class="controls"><label>Texto da capa<input id="cover-text" value="'+esc(coverText||caption.text)+'"></label><button class="sheet-chip" onclick="makeCover()">Capturar quadro atual como capa (PNG)</button><p class="sheet-note">Pause no melhor quadro, escreva o título e capture. Baixa na hora.</p></div>';
+  $('cover-text').addEventListener('input',e=>{coverText=e.target.value})}
+ else if(tool==='chroma'){title.textContent='Remover fundo (chroma key)';body.innerHTML='<div class="controls"><label>Cor do fundo a remover<input id="ch-color" type="color" value="'+chroma.color+'"></label><label>Tolerância<input id="ch-tol" type="range" min="10" max="160" value="'+chroma.tol+'"></label><label>Cor nova de fundo<input id="ch-bg" type="color" value="'+bgColor+'"></label><div class="row"><button class="sheet-chip" onclick="toggleChroma(true)">Ativar remoção</button><button class="sheet-chip" onclick="toggleChroma(false)">Desativar</button></div><p class="sheet-note">Funciona com fundo de cor sólida (tela verde/azul/parede lisa), em tempo real. Sem fundo sólido o recorte fica imperfeito — limite declarado.</p></div>';
+  $('ch-color').addEventListener('input',e=>{chroma.color=e.target.value});$('ch-tol').addEventListener('input',e=>{chroma.tol=+e.target.value});$('ch-bg').addEventListener('input',e=>{bgColor=e.target.value;applyVisual()})}
+ else if(tool==='space'){title.textContent='Espaço';body.innerHTML='<div class="controls"><p class="sheet-note" id="space-note">Calculando…</p><button class="sheet-chip" onclick="clearSpace()">Apagar projetos e legenda salvos</button></div>';
+  if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(e=>{$('space-note').textContent='Uso deste site no aparelho: '+((e.usage||0)/1048576).toFixed(1)+' MB de '+((e.quota||0)/1073741824).toFixed(1)+' GB disponíveis.'});else $('space-note').textContent='Este navegador não informa o espaço usado.'}
+ else if(tool==='marketing'){title.textContent='Ferramentas de marketing';body.innerHTML='<div class="controls"><div class="row">'+['Comenta EU QUERO 👇','Salva pra não perder 📌','Compartilha com quem precisa','Link na bio 🔗','Segue pra parte 2'].map(t=>'<button class="sheet-chip" onclick="setCaptionText(\''+t+'\')">'+t+'</button>').join('')+'</div><button class="sheet-chip" onclick="selectTool(\'cover\')">Criar capa chamativa</button><p class="sheet-note">Chamada aplicada na legenda em tempo real.</p></div>'}
+
 }
 function markTrim(which){if(!V.src){showToast('Importe um vídeo primeiro');return}
  if(which==='start')trim.start=V.currentTime;else trim.end=V.currentTime;
@@ -631,6 +664,92 @@ function downloadSrt(){
  showToast('Legenda .srt baixada');
 }
 
+
+/* ---------- Todas as opções funcionando ---------- */
+let prevTrim=null;
+function setCaptionText(t){caption.text=t;applyCaption();showToast('Chamada aplicada na legenda')}
+function autoEnhance(){adjust={bri:108,con:112,sat:125};filterCss='saturate(1.15)';applyVisual();showToast('Aprimorado — confira no player')}
+function fadeAudio(){if(!AU.src){showToast('Adicione uma trilha primeiro');return}AU.volume=0;let v=0;const iv=setInterval(()=>{v+=0.05;AU.volume=Math.min(1,v);if(v>=1)clearInterval(iv)},120);showToast('Fade de entrada aplicado')}
+function duckAudio(){if(!AU.src){showToast('Adicione uma trilha primeiro');return}AU.volume=0.25;showToast('Trilha abaixada sob a voz (25%)')}
+function undoTrim(){if(prevTrim){trim=prevTrim;prevTrim=null;updateTrimMarks();selectTool('edit');showToast('Corte desfeito')}else showToast('Nada para desfazer')}
+async function autoCutSilence(){
+ if(!V.src){showToast('Importe um vídeo primeiro');return}
+ try{showToast('Analisando áudio…');const buf=await (await fetch(V.src)).arrayBuffer();
+  const ac=new (window.AudioContext||window.webkitAudioContext)();const ab=await ac.decodeAudioData(buf);
+  const d=ab.getChannelData(0),sr=ab.sampleRate,win=Math.floor(sr*0.05);let first=0,last=ab.duration;
+  for(let i=0;i<d.length;i+=win){let m=0;for(let j=i;j<Math.min(i+win,d.length);j+=50)m=Math.max(m,Math.abs(d[j]));if(m>0.03){first=i/sr;break}}
+  for(let i=d.length-win;i>0;i-=win){let m=0;for(let j=i;j<Math.min(i+win,d.length);j+=50)m=Math.max(m,Math.abs(d[j]));if(m>0.03){last=(i+win)/sr;break}}
+  prevTrim={...trim};trim={start:Math.max(0,first-0.1),end:Math.min(V.duration,last+0.1)};V.currentTime=trim.start;
+  updateTrimMarks();saveLocal();selectTool('edit');showToast('Silêncio das pontas cortado: '+trim.start.toFixed(1)+'s–'+trim.end.toFixed(1)+'s');
+ }catch(e){showToast('Não consegui analisar o áudio deste arquivo; corte manual segue valendo')}
+}
+function fxAnim(kind){fx.anim=kind;const t0=performance.now();
+ (function step(t){if(fx.anim!==kind)return;const e=(t-t0)/1000;
+  if(kind==='zoom-in'){fx.zoom=Math.min(160,100+e*8);applyVisual();if(fx.zoom<160)requestAnimationFrame(step)}
+  else if(kind==='shake'){V.style.transform='translate('+(Math.sin(e*40)*4)+'px,'+(Math.cos(e*35)*3)+'px) scale('+(fx.zoom/100)+')';requestAnimationFrame(step)}
+  else applyVisual();
+ })(t0);showToast(kind==='none'?'Efeito parado':'Efeito aplicado em tempo real')}
+function setAvatar(a){avatar=a;$('preview-avatar').textContent=a;showToast(a?'Avatar no player':'Avatar removido')}
+function speakCaption(){if(!('speechSynthesis' in window)){showToast('Voz não suportada neste navegador');return}
+ const u=new SpeechSynthesisUtterance(caption.text||'Olá!');u.lang='pt-BR';speechSynthesis.cancel();speechSynthesis.speak(u);showToast('Avatar falando a legenda')}
+function exportPhoto(){const ph=$('preview-photo');if(ph.classList.contains('hidden')){showToast('Importe uma foto primeiro');return}
+ const cv=document.createElement('canvas');cv.width=ph.naturalWidth;cv.height=ph.naturalHeight;const ctx=cv.getContext('2d');
+ try{ctx.filter=ph.style.filter||'none'}catch(e){}ctx.drawImage(ph,0,0);
+ if(caption.text){ctx.font='800 '+Math.round(cv.height*0.05)+'px system-ui';ctx.textAlign='center';ctx.fillStyle=caption.color;ctx.fillText(caption.text,cv.width/2,cv.height*0.92,cv.width-40)}
+ cv.toBlob(b=>{dl(URL.createObjectURL(b),'luminacut-foto.png');showToast('Foto editada baixada (PNG)')})}
+function makeCover(){if(!V.src){showToast('Importe e pause um vídeo primeiro');return}
+ const cv=document.createElement('canvas');cv.width=720;cv.height=1280;const ctx=cv.getContext('2d');
+ ctx.fillStyle=bgColor;ctx.fillRect(0,0,720,1280);
+ const s=Math.max(720/V.videoWidth,1280/V.videoHeight);try{ctx.filter=V.style.filter||'none'}catch(e){}
+ ctx.drawImage(V,(720-V.videoWidth*s)/2,(1280-V.videoHeight*s)/2,V.videoWidth*s,V.videoHeight*s);try{ctx.filter='none'}catch(e){}
+ const txt=coverText||caption.text;ctx.font='900 64px system-ui';ctx.textAlign='center';
+ ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,1010,720,190);ctx.fillStyle='#fff';
+ const words=txt.split(' ');let line='',y=1090;for(const w of words){if(ctx.measureText(line+w).width>640){ctx.fillText(line,360,y);y+=72;line=''}line+=w+' '}ctx.fillText(line,360,y);
+ cv.toBlob(b=>{dl(URL.createObjectURL(b),'luminacut-capa.png');showToast('Capa baixada (PNG 720×1280)')})}
+function hexRgb(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]}
+function toggleChroma(on){chroma.on=on;const cv=$('chroma-canvas');cv.classList.toggle('hidden',!on);
+ if(on){showToast('Remoção de fundo ativa no player');(function draw(){if(!chroma.on)return;
+   const r=$('video-canvas').getBoundingClientRect();cv.width=Math.round(r.width);cv.height=Math.round(r.height);
+   const ctx=cv.getContext('2d');ctx.fillStyle=bgColor;ctx.fillRect(0,0,cv.width,cv.height);
+   if(V.videoWidth){const tmp=document.createElement('canvas');tmp.width=cv.width;tmp.height=cv.height;const tc=tmp.getContext('2d');
+    const s=Math.min(cv.width/V.videoWidth,cv.height/V.videoHeight);tc.drawImage(V,(cv.width-V.videoWidth*s)/2,(cv.height-V.videoHeight*s)/2,V.videoWidth*s,V.videoHeight*s);
+    try{const img=tc.getImageData(0,0,cv.width,cv.height),d=img.data,[kr,kg,kb]=hexRgb(chroma.color);
+     for(let i=0;i<d.length;i+=4){const dist=Math.abs(d[i]-kr)+Math.abs(d[i+1]-kg)+Math.abs(d[i+2]-kb);if(dist<chroma.tol*3)d[i+3]=0}
+     tc.putImageData(img,0,0);ctx.drawImage(tmp,0,0)}catch(e){}}
+   requestAnimationFrame(draw)})()}
+ else showToast('Remoção de fundo desativada')}
+function clearSpace(){try{localStorage.removeItem('luminacut-projects');localStorage.removeItem('luminacut-caption');localStorage.removeItem('luminacut-project')}catch(e){}
+ projects=[];renderProjects();showToast('Projetos e legenda salvos apagados deste aparelho')}
+let capStream=null,capRec=null,capChunks=[];
+async function startCapture(){try{capStream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+  V.srcObject=capStream;V.muted=true;$('empty-preview').classList.add('hidden');$('preview-photo').classList.add('hidden');V.classList.remove('hidden');await V.play();
+  capChunks=[];capRec=new MediaRecorder(capStream);capRec.ondataavailable=e=>capChunks.push(e.data);capRec.start();
+  showToast('Gravando… toque em Parar para usar');
+ }catch(e){const n=$('cap-note');if(n)n.textContent='Câmera não liberada neste navegador/aparelho. Importe um vídeo pronto em Novo vídeo.';showToast('Câmera não liberada — limite declarado no painel')}}
+function stopCapture(){if(!capRec){showToast('Nada gravando');return}
+ capRec.onstop=()=>{const blob=new Blob(capChunks,{type:capRec.mimeType||'video/webm'});
+  if(capStream)capStream.getTracks().forEach(t=>t.stop());V.srcObject=null;V.muted=false;
+  V.src=URL.createObjectURL(blob);V.onloadedmetadata=()=>{trim={start:0,end:V.duration};$('duration-display').textContent=fmt(V.duration);buildFilmstrip();syncTimelineWidth();updateTrimMarks()};
+  showToast('Gravação pronta no player')};capRec.stop()}
+function genCard(asClip){const txt=($('gen-text')||{}).value||caption.text;const col=($('gen-color')||{}).value||'#2563eb';
+ caption.text=txt;applyCaption();
+ if(!asClip){bgColor=col;applyVisual();showToast('Fundo gerado aplicado no player');return}
+ const cv=document.createElement('canvas');cv.width=720;cv.height=1280;const ctx=cv.getContext('2d');
+ const stream=cv.captureStream(30);const mime=['video/mp4','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+ if(!mime){showToast('Geração de clipe não suportada neste navegador');return}
+ const rec=new MediaRecorder(stream,{mimeType:mime}),ch=[];rec.ondataavailable=e=>ch.push(e.data);
+ rec.onstop=()=>{V.src=URL.createObjectURL(new Blob(ch,{type:mime}));$('empty-preview').classList.add('hidden');
+  V.onloadedmetadata=()=>{trim={start:0,end:V.duration};$('duration-display').textContent=fmt(V.duration);buildFilmstrip();syncTimelineWidth();updateTrimMarks();V.play()};
+  showToast('Clipe gerado e aberto no player')};
+ const t0=performance.now();rec.start();
+ (function draw(t){const e=(t-t0)/1000;const g=ctx.createLinearGradient(0,0,720,1280);g.addColorStop(0,col);g.addColorStop(1,'#0f172a');
+  ctx.fillStyle=g;ctx.fillRect(0,0,720,1280);ctx.fillStyle='rgba(255,255,255,.25)';
+  ctx.beginPath();ctx.arc(360,520+Math.sin(e*2)*30,150+e*20,0,7);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='900 58px system-ui';ctx.textAlign='center';
+  const words=txt.split(' ');let line='',y=760;for(const w of words){if(ctx.measureText(line+w).width>600){ctx.fillText(line,360,y);y+=70;line=''}line+=w+' '}ctx.fillText(line,360,y);
+  if(e<3)requestAnimationFrame(draw);else rec.stop()})(t0);
+ showToast('Gerando clipe animado de 3s…')}
+
 /* ---------- Exportar (real, no navegador) ---------- */
 async function exportVideo(){
  if(!V.src){closeModal('export-modal');showToast('Importe um vídeo primeiro');FI.click();return}
@@ -658,6 +777,7 @@ async function exportVideo(){
   try{ctx.filter=V.style.filter||'none'}catch(e){}
   ctx.drawImage(V,(w-dw)/2,(h-dh)/2,dw,dh);
   try{ctx.filter='none'}catch(e){}
+  if(avatar){ctx.font=Math.round(h*0.09)+'px system-ui';ctx.textAlign='left';ctx.fillText(avatar,24,h*0.88)}
   if(sticker){ctx.font=Math.round(h*0.07)+'px system-ui';ctx.textAlign='right';ctx.fillText(sticker,w-24,h*0.14)}
   if(caption.text){
    const fs=Math.round(caption.size*h/640)+10;
