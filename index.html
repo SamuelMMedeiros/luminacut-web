@@ -1932,5 +1932,85 @@ window.LuminaProFinish={show,grade:()=>G,applyEQ,exportMux};
 })();
 </script>
 
+
+<style id="bottom-bar-fix">
+/* Barra inferior sempre visível: altura = viewport visual (acima da barra do Chrome),
+   timeline logo acima dela, player encolhe para caber. */
+:root{--app-h:100dvh;--app-top:0px;--vv-bottom:0px}
+#view-editor,#view-photo{top:var(--app-top)!important;left:0!important;right:0!important;bottom:auto!important;height:var(--app-h)!important;max-height:var(--app-h)!important;overflow:hidden!important}
+#view-editor .editor-topbar,#view-photo .editor-topbar{order:1;flex:0 0 auto;padding:6px 10px;padding-top:calc(6px + env(safe-area-inset-top))}
+#view-editor .stage{order:2;flex:1 1 0!important;min-height:0!important;overflow:hidden!important;padding:2px 8px!important}
+#view-photo .photo-stage{order:2;flex:1 1 0!important;min-height:0!important;overflow:hidden!important;padding:8px!important}
+#video-canvas,#photo-frame{max-width:100%!important;max-height:100%!important}
+#preview-caption{overflow-wrap:break-word}
+#view-editor .transport{order:3;flex:0 0 auto;padding:2px 16px}
+#view-editor .transport .play-btn{width:44px;height:44px}
+#view-editor .add-row{order:4;flex:0 0 auto;padding:4px 12px;gap:8px}
+#view-editor .add-btn{padding:8px;min-height:44px}
+#options-strip{order:5!important;flex:0 0 auto!important;padding:4px 8px!important}
+#options-strip button{min-height:38px!important;padding:6px 12px!important}
+#view-editor .timeline-wrap{order:6!important;flex:0 1 auto!important;min-height:0!important;padding:4px 0 6px!important;overflow:hidden}
+#view-editor .tl-head{padding:0 12px 2px}
+#view-editor .tl-head button{width:32px;height:32px;min-height:32px}
+#view-editor .tl-ruler{height:10px;margin:0 0 2px}
+#view-editor .timeline-inner{gap:4px}
+#view-editor .filmstrip .frame{height:44px}
+#view-editor .track-bar{height:26px}
+#view-editor .trim-marks{font-size:10px;line-height:1.2}
+#view-editor .tool-sheet,#view-photo .tool-sheet{order:7;flex:0 1 auto!important;min-height:0!important;max-height:34dvh!important;overflow-y:auto!important;padding:10px 14px}
+#view-editor:has(#tool-sheet:not(.hidden)) .add-row{display:none}
+#view-editor:has(#tool-sheet:not(.hidden)) .filmstrip .frame{height:32px}
+#view-editor:has(#tool-sheet:not(.hidden)) .track-bar{height:20px}
+#view-editor .editor-toolbar,#view-photo .editor-toolbar{order:8!important;flex:0 0 auto!important;position:relative;z-index:50;background:#000;padding:4px 4px calc(4px + env(safe-area-inset-bottom))!important}
+#view-editor .editor-toolbar button,#view-photo .editor-toolbar button{min-height:56px;padding:6px 2px}
+.bottom-nav{bottom:var(--vv-bottom)!important}
+@media(max-height:760px){
+ #view-editor .add-row{display:none}
+ #view-editor .filmstrip .frame{height:36px}
+ #view-editor .track-bar{height:22px;font-size:11px}
+ #view-editor .tool-sheet,#view-photo .tool-sheet{max-height:28dvh!important}
+ #view-editor .editor-toolbar button,#view-photo .editor-toolbar button{min-height:52px}
+}
+@media(max-height:620px){
+ #view-editor .transport{display:none}
+ #options-strip{display:none!important}
+ #view-editor .tl-ruler,#view-editor .trim-marks{display:none}
+}
+</style>
+<script id="bottom-bar-fix-js">
+(function(){
+"use strict";
+function fitBox(stage,box){
+ if(!stage||!box)return;
+ var cs=getComputedStyle(box),ar=box.style.aspectRatio||cs.aspectRatio||"9 / 16";
+ var m=String(ar).match(/([\d.]+)\s*\/\s*([\d.]+)/),ratio=m?(+m[1]/+m[2]):9/16;
+ var w=stage.clientWidth-16,h=stage.clientHeight-4;
+ if(w<=0||h<=0)return;
+ var bw=Math.min(w,h*ratio,520),bh=bw/ratio;
+ if(bh>h){bh=h;bw=bh*ratio}
+ bw=Math.floor(bw);bh=Math.floor(bh);if(Math.abs(box.offsetWidth-bw)>1)box.style.width=bw+"px";if(Math.abs(box.offsetHeight-bh)>1)box.style.height=bh+"px";
+}
+function apply(){
+ var vv=window.visualViewport;
+ if(vv){
+  document.documentElement.style.setProperty("--app-h",Math.round(vv.height)+"px");
+  document.documentElement.style.setProperty("--app-top",Math.round(vv.offsetTop||0)+"px");
+  document.documentElement.style.setProperty("--vv-bottom",Math.max(0,Math.round(window.innerHeight-vv.height-(vv.offsetTop||0)))+"px");
+ }
+ fitBox(document.querySelector("#view-editor .stage"),document.getElementById("video-canvas"));
+ fitBox(document.querySelector("#view-photo .photo-stage"),document.getElementById("photo-frame"));
+ var tb=document.getElementById("editor-toolbar"),tl=document.getElementById("timeline-wrap"),strip=document.getElementById("options-strip");
+ if(tb&&tl)document.documentElement.style.setProperty("--below-panel",((tl.offsetHeight||0)+(tb.offsetHeight||0)+(strip?strip.offsetHeight:0))+"px");
+}
+window.__lcFitLayout=apply;
+if(window.visualViewport){visualViewport.addEventListener("resize",apply);visualViewport.addEventListener("scroll",apply)}
+window.addEventListener("resize",apply);window.addEventListener("orientationchange",function(){setTimeout(apply,60)});
+["view-editor","view-photo"].forEach(function(id){var el=document.getElementById(id);if(el)new MutationObserver(function(){requestAnimationFrame(apply)}).observe(el,{attributes:true,attributeFilter:["class"]})});
+["video-canvas","photo-frame"].forEach(function(id){var el=document.getElementById(id);if(el)new MutationObserver(function(){requestAnimationFrame(apply)}).observe(el,{attributes:true,attributeFilter:["style"]})});
+var sheet=document.getElementById("tool-sheet");if(sheet)new MutationObserver(function(){requestAnimationFrame(apply)}).observe(sheet,{attributes:true,attributeFilter:["class"]});
+apply();requestAnimationFrame(apply);setTimeout(apply,300);
+})();
+</script>
+
 </body>
 </html>
