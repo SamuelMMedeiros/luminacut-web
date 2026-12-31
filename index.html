@@ -163,7 +163,16 @@ h2.sec{font-size:17px;font-weight:800;margin:6px 2px 14px;letter-spacing:-.01em}
 progress{width:100%;height:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-</head>
+<style>
+#kap-rail{position:fixed;left:0;top:52px;bottom:0;width:54px;background:#111827;z-index:60;display:none;flex-direction:column;gap:6px;padding:8px 5px}
+body.kap-on #kap-rail{display:flex} #kap-rail button{background:#1f2937;color:#fff;border:0;border-radius:10px;padding:9px 2px;font-size:10px;min-height:44px}
+#kap-panel{position:fixed;left:54px;right:0;bottom:64px;max-height:46vh;overflow:auto;background:#111827;color:#f8fafc;z-index:59;padding:12px;display:none;border-top:2px solid #38bdf8}
+body.kap-on #kap-panel{display:block} #kap-panel input,#kap-panel select{background:#0f172a;color:#fff;border:1px solid #475569;border-radius:8px;padding:7px;max-width:110px}
+.kap-layer{position:absolute;z-index:8;cursor:move;user-select:none;padding:4px 8px;border-radius:8px;background:rgba(37,99,235,.85);color:#fff;font-weight:700}
+.kap-layer.sel{outline:3px solid #facc15}.kap-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}.kap-row button{background:#2563eb;color:#fff;border:0;border-radius:9px;padding:9px;min-height:40px}
+.kap-item{width:100%;text-align:left;background:#1f2937;color:#fff;border:1px solid #334155;border-radius:9px;padding:9px;margin:4px 0}.kap-item.sel{border-color:#facc15}
+#kap-track{position:relative;height:34px;background:#1e293b;border-radius:8px;margin:8px 0}.kap-clip{position:absolute;top:5px;height:24px;background:#7c3aed;border-radius:6px;color:#fff;font-size:11px;overflow:hidden;cursor:pointer}.kap-clip.sel{outline:2px solid #facc15}
+</style></head>
 <body>
 
 <!-- ============ HOME ============ -->
@@ -765,5 +774,65 @@ function selectPhotoTool(tool){currentPhotoTool=tool;document.querySelectorAll('
  applyPhoto();
 }
 </script>
-</body>
+
+<script>
+(function(){
+let layers=[],sel=null,hist=[],hi=-1;
+try{layers=JSON.parse(localStorage.getItem('luminacut-layers')||'[]');hist=JSON.parse(localStorage.getItem('luminacut-history')||'[]');hi=hist.length-1}catch(e){}
+const rail=document.createElement('nav');rail.id='kap-rail';rail.setAttribute('aria-label','Trilho de ferramentas');
+rail.innerHTML='<button data-k="layers">Camadas</button><button data-k="inspector">Inspetor</button><button data-k="trans">Transições</button><button data-k="hist">Histórico</button><button id="kap-undo">↶ Desfazer</button><button id="kap-redo">↷ Refazer</button>';
+const panel=document.createElement('section');panel.id='kap-panel';panel.setAttribute('aria-label','Camadas e inspetor');
+document.body.append(rail,panel);
+const stage=document.getElementById('video-canvas');
+function snap(label){hist=hist.slice(0,hi+1);hist.push({label,at:Date.now(),layers:JSON.parse(JSON.stringify(layers))});if(hist.length>60)hist.shift();hi=hist.length-1;persist()}
+function persist(){try{localStorage.setItem('luminacut-layers',JSON.stringify(layers));localStorage.setItem('luminacut-history',JSON.stringify(hist))}catch(e){}}
+function dur(){const v=document.getElementById('real-video');return v&&v.duration&&isFinite(v.duration)?v.duration:10}
+function ease(t,k){return k==='linear'?t:k==='ease-in'?t*t:k==='ease-out'?1-(1-t)*(1-t):t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2}
+function render(){
+ stage.querySelectorAll('.kap-layer').forEach(e=>e.remove());
+ layers.forEach(l=>{const d=document.createElement('div');d.className='kap-layer'+(l.id===sel?' sel':'');d.textContent=l.text;d.dataset.id=l.id;
+  d.style.left=l.unit==='%'?l.x+'%':l.x+'px';d.style.top=l.unit==='%'?l.y+'%':l.y+'px';d.style.fontSize=l.size+'px';d.style.background=l.color;
+  d.onclick=()=>{sel=l.id;render();show('inspector')};stage.appendChild(d)});
+ const v=document.getElementById('real-video'),t=v?v.currentTime||0:0;
+ layers.forEach(l=>{const el=stage.querySelector('[data-id="'+l.id+'"]');if(!el)return;let o=(t>=l.start&&t<=l.end)?1:0;
+  if(o&&l.animIn>0&&t<l.start+l.animIn)o=ease((t-l.start)/l.animIn,l.easing);
+  if(o&&l.animOut>0&&t>l.end-l.animOut)o=ease(Math.max(0,(l.end-t)/l.animOut),l.easing);
+  el.style.opacity=o;el.style.transform='translateY('+((1-o)*18)+'px) scale('+(0.92+0.08*o)+')';el.style.pointerEvents=o?'auto':'none'});
+ persist();
+}
+setInterval(render,120);
+function add(type){const l={id:'l'+Date.now(),type,text:type==='shape'?'■ Forma':'Nova camada',x:10,y:18,unit:'%',size:22,color:'#2563ebcc',start:0,end:Math.min(dur(),5),animIn:.5,animOut:.5,easing:'ease-out',transition:'fade',depends:'Vídeo principal (duração preservada)'};
+ layers.push(l);sel=l.id;snap('Adicionar camada');render();show('inspector')}
+function cur(){return layers.find(l=>l.id===sel)}
+function show(tab){
+ let h='<h3>'+({layers:'Camadas (layers)',inspector:'Inspetor',trans:'Transições explicáveis',hist:'Histórico persistente'}[tab])+'</h3>';
+ if(tab==='layers'){
+  h+='<div class="kap-row"><button id="k-add-text">+ Texto sobreposto</button><button id="k-add-shape">+ Forma</button></div><p>Sobrepor não altera a duração do vídeo: cada camada tem início/fim próprios.</p><div id="kap-track">';
+  layers.forEach(l=>{h+='<div class="kap-clip'+(l.id===sel?' sel':'')+'" data-id="'+l.id+'" style="left:'+(l.start/dur()*100)+'%;width:'+Math.max(4,(l.end-l.start)/dur()*100)+'%">'+l.text+'</div>'});
+  h+='</div>'+layers.map(l=>'<button class="kap-item'+(l.id===sel?' sel':'')+'" data-sel="'+l.id+'">'+l.text+' · '+l.start.toFixed(1)+'–'+l.end.toFixed(1)+'s · depende de: '+l.depends+'</button>').join('');
+ }
+ if(tab==='inspector'){const l=cur();if(!l)h+='<p>Selecione uma camada na prévia, lista ou timeline.</p>';else{
+  h+='<div class="kap-row"><label>Texto <input id="ki-text" value="'+l.text.replace(/"/g,'&quot;')+'"></label><label>X <input id="ki-x" type="number" value="'+l.x+'"></label><label>Y <input id="ki-y" type="number" value="'+l.y+'"></label><label>Unidade <select id="ki-unit"><option '+(l.unit==='%'?'selected':'')+'>%</option><option '+(l.unit==='px'?'selected':'')+'>px</option></select></label><label>Tamanho <input id="ki-size" type="number" value="'+l.size+'"></label><label>Cor <input id="ki-color" type="color" value="#2563eb"></label></div>'
+  +'<div class="kap-row"><label>Início s <input id="ki-start" type="number" step="0.1" value="'+l.start+'"></label><label>Fim s <input id="ki-end" type="number" step="0.1" value="'+l.end+'"></label><label>Entrada s <input id="ki-in" type="number" step="0.1" value="'+l.animIn+'"></label><label>Saída s <input id="ki-out" type="number" step="0.1" value="'+l.animOut+'"></label><label>Easing <select id="ki-ease">'+['linear','ease-in','ease-out','ease-in-out'].map(e=>'<option '+(l.easing===e?'selected':'')+'>'+e+'</option>').join('')+'</select></label></div>'
+  +'<p>Dependência visível: '+l.depends+'. Seleção sincronizada entre prévia, lista e faixa da timeline.</p><div class="kap-row"><button id="ki-save">Aplicar</button><button id="ki-del">Excluir camada</button><button id="ki-up">Subir ordem</button></div>'}}
+ if(tab==='trans'){const l=cur();h+='<p>Transição explica o que muda: <b>fade</b> = opacidade; <b>slide</b> = sobe 18px; <b>zoom</b> = escala 92→100%. Duração e easing ficam no inspetor.</p><div class="kap-row">'+['fade','slide','zoom','none'].map(x=>'<button data-tr="'+x+'">'+x+'</button>').join('')+'</div>'+(l?'<p>Atual: '+l.transition+'</p>':'<p>Selecione uma camada.</p>')}
+ if(tab==='hist'){h+=hist.length?hist.map((x,i)=>'<button class="kap-item'+(i===hi?' sel':'')+'" data-h="'+i+'">'+new Date(x.at).toLocaleString('pt-BR')+' · '+x.label+'</button>').join(''):'<p>Sem histórico ainda.</p>'}
+ panel.innerHTML=h;
+ panel.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{sel=b.dataset.sel;render();show('inspector')});
+ panel.querySelectorAll('.kap-clip').forEach(b=>b.onclick=()=>{sel=b.dataset.id;render();show('inspector')});
+ panel.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{hi=+b.dataset.h;layers=JSON.parse(JSON.stringify(hist[hi].layers));render();show('hist')});
+ panel.querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>{const l=cur();if(l){l.transition=b.dataset.tr;snap('Transição '+l.transition);render();show('trans')}});
+ const at=document.getElementById('k-add-text');if(at)at.onclick=()=>add('text');
+ const as=document.getElementById('k-add-shape');if(as)as.onclick=()=>add('shape');
+ const sv=document.getElementById('ki-save');if(sv)sv.onclick=()=>{const l=cur();l.text=document.getElementById('ki-text').value;l.x=+document.getElementById('ki-x').value;l.y=+document.getElementById('ki-y').value;l.unit=document.getElementById('ki-unit').value;l.size=+document.getElementById('ki-size').value;l.start=+document.getElementById('ki-start').value;l.end=Math.max(l.start+.1,+document.getElementById('ki-end').value);l.animIn=+document.getElementById('ki-in').value;l.animOut=+document.getElementById('ki-out').value;l.easing=document.getElementById('ki-ease').value;snap('Editar camada');render();show('inspector')};
+ const del=document.getElementById('ki-del');if(del)del.onclick=()=>{layers=layers.filter(l=>l.id!==sel);sel=null;snap('Excluir camada');render();show('layers')};
+ const up=document.getElementById('ki-up');if(up)up.onclick=()=>{const i=layers.findIndex(l=>l.id===sel);if(i>=0&&i<layers.length-1){[layers[i],layers[i+1]]=[layers[i+1],layers[i]];snap('Reordenar camada');render();show('layers')}};
+}
+rail.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>show(b.dataset.k));
+document.getElementById('kap-undo').onclick=()=>{if(hi>0){hi--;layers=JSON.parse(JSON.stringify(hist[hi].layers));render();show('hist')}};
+document.getElementById('kap-redo').onclick=()=>{if(hi<hist.length-1){hi++;layers=JSON.parse(JSON.stringify(hist[hi].layers));render();show('hist')}};
+new MutationObserver(()=>{const on=!document.getElementById('view-editor').classList.contains('hidden');document.body.classList.toggle('kap-on',on);if(on&&!panel.innerHTML)show('layers')}).observe(document.getElementById('view-editor'),{attributes:true,attributeFilter:['class']});
+render();
+})();
+</script></body>
 </html>
