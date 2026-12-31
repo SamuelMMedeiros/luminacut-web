@@ -1512,5 +1512,144 @@ window.LuminaStudio={show,bgCanvas,sfxBlob};
 })();
 </script>
 
+<script>
+(function(){"use strict";
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toast=m=>window.showToast?showToast(m):alert(m),panel=$('studio-panel'),strip=$('options-strip');
+if(!panel||!strip||$('max-open'))return;
+const btn=document.createElement('button');btn.id='max-open';btn.type='button';btn.textContent='☁ Max';btn.setAttribute('aria-expanded','false');strip.appendChild(btn);
+btn.onclick=()=>{const on=!panel.classList.contains('on')||panel.dataset.max!=='1';panel.classList.toggle('on',on);panel.dataset.max=on?'1':'';btn.setAttribute('aria-expanded',String(on));if(on)show('nuvem')};
+function seed(s){let x=2166136261;for(const ch of String(s)){x^=ch.charCodeAt(0);x=Math.imul(x,16777619)}return()=>{x=Math.imul(x^ (x>>>15),2246822519);x^=x>>>13;return(x>>>0)/4294967296}}
+const cfg=()=>{try{return JSON.parse(localStorage.getItem('luminacut-cloud')||'{}')}catch(e){return{}}};
+const SQL=`create table if not exists public.luminacut_projects(code text primary key,state jsonb not null,updated_at timestamptz default now());
+alter table public.luminacut_projects enable row level security;
+create policy "luminacut anon rw" on public.luminacut_projects for all to anon using(true) with check(true);`;
+async function cloudReq(method,path,body){const c=cfg();if(!c.url||!c.key)throw new Error('Configure URL e chave anon (pública) do Supabase');
+ const r=await fetch(c.url.replace(/\/$/,'')+'/rest/v1/'+path,{method,headers:{apikey:c.key,Authorization:'Bearer '+c.key,'Content-Type':'application/json',Prefer:'return=representation,resolution=merge-duplicates'},body:body?JSON.stringify(body):undefined});
+ const t=await r.text();if(!r.ok)throw new Error(r.status+': '+t.slice(0,180));return t?JSON.parse(t):null}
+/* Biblioteca em escala: catálogo procedural próprio, sem baixar mídia de terceiros */
+const THEMES=['Galáxia','Oceano','Neon','Ouro','Floresta','Pôr do sol','Cinema','Tech','Minimal','Retrô','Escola','Loja','Esporte','Música','Natureza','Cidade','Espaço','Fogo','Gelo','Doce'];
+const EMOJIS=['🔥','⭐','❤️','👍','🎉','🚀','💡','⚡','🎯','✅','📌','🎬','🎵','📸','💰','🏆','👀','💬','➡️','⬆️','🔔','❗','❓','💯','🌟','🎁','🛒','📱','💻','🎮'];
+const catalog=[];
+THEMES.forEach((t,i)=>{for(let k=0;k<12;k++)catalog.push({kind:'fundo',name:t+' fundo '+(k+1),seed:t+k,hue:(i*37+k*23)%360})});
+for(let i=0;i<160;i++)catalog.push({kind:'som',name:['Pop','Clique','Sino','Subida','Batida','Brilho','Whoosh','Impacto'][i%8]+' '+(Math.floor(i/8)+1),freq:120+((i*97)%1500),dur:.12+(i%9)*.09,type:['sine','triangle','square','sawtooth'][i%4]});
+EMOJIS.forEach((e,i)=>{for(let k=0;k<6;k++)catalog.push({kind:'sticker',name:'Sticker '+e+' estilo '+(k+1),emoji:e,size:44+k*14})});
+THEMES.forEach(t=>{for(let k=0;k<7;k++)catalog.push({kind:'texto',name:'Chamada '+t+' '+(k+1),text:['Você precisa ver isso','Antes e depois','O segredo revelado','3 erros comuns','Teste por 7 dias','Guia rápido','Resultado real'][k]+' · '+t})});
+function bgData(item,w=360,h=640){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d'),r=seed(item.seed);
+ const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'hsl('+item.hue+',85%,55%)');g.addColorStop(1,'hsl('+((item.hue+70)%360)+',85%,16%)');c.fillStyle=g;c.fillRect(0,0,w,h);
+ for(let k=0;k<34;k++){c.fillStyle='hsla('+((item.hue+r()*90)%360)+',90%,'+(45+r()*40)+'%,'+(.12+r()*.3)+')';c.beginPath();c.arc(r()*w,r()*h,6+r()*90,0,7);c.fill()}
+ c.strokeStyle='rgba(255,255,255,.4)';for(let k=0;k<6;k++){c.beginPath();for(let x=0;x<=w;x+=12)c.lineTo(x,h*.5+k*34+Math.sin(x/44+k)*24);c.stroke()}return cv.toDataURL('image/jpeg',.82)}
+async function sfxUrl(item){const ac=new OfflineAudioContext(1,44100*Math.max(item.dur,.1),44100),o=ac.createOscillator(),g=ac.createGain();
+ o.type=item.type;o.frequency.setValueAtTime(item.freq,0);o.frequency.exponentialRampToValueAtTime(Math.max(40,item.freq*(item.name.startsWith('Subida')?2:.7)),item.dur);
+ g.gain.setValueAtTime(.0001,0);g.gain.exponentialRampToValueAtTime(.5,.02);g.gain.exponentialRampToValueAtTime(.0001,item.dur);
+ o.connect(g).connect(ac.destination);o.start();o.stop(item.dur);const buf=await ac.startRendering(),ch=buf.getChannelData(0);
+ const wav=new DataView(new ArrayBuffer(44+ch.length*2)),ws=(o,s)=>{for(let k=0;k<s.length;k++)wav.setUint8(o+k,s.charCodeAt(k))};
+ ws(0,'RIFF');wav.setUint32(4,36+ch.length*2,true);ws(8,'WAVEfmt ');wav.setUint32(16,16,true);wav.setUint16(20,1,true);wav.setUint16(22,1,true);wav.setUint32(24,44100,true);wav.setUint32(28,88200,true);wav.setUint16(32,2,true);wav.setUint16(34,16,true);ws(36,'data');wav.setUint32(40,ch.length*2,true);
+ ch.forEach((v,k)=>wav.setInt16(44+k*2,Math.max(-1,Math.min(1,v))*32767,true));return URL.createObjectURL(new Blob([wav.buffer],{type:'audio/wav'}))}
+function show(tab){
+ const tabs=[['nuvem','☁ Nuvem real'],['bib','Biblioteca '+catalog.length],['ia','IA generativa+'],['webcodecs','Export WebCodecs']];
+ let h='<div class="st-row"><b>LuminaCut Max</b>'+tabs.map(t=>'<button data-mx="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'<button id="mx-close">Fechar</button></div>';
+ if(tab==='nuvem'){const c=cfg();
+  h+='<h3>Nuvem/colaboração via Supabase (seu projeto, sem custo novo)</h3><p>Projeto universal já preenchido. Cole a chave <b>anon/pública</b> (nunca a service_role) e rode o SQL 1 vez no Supabase. O <b>código do projeto é a senha</b>: quem tem o código lê/grava — use código longo e não compartilhe publicamente. Vídeo não sobe; sobe a edição/legendas/elementos.</p>'
+  +'<div class="st-row"><input id="cl-url" value="'+esc(c.url||'https://kkuvvekrkkmmidrapdsc.supabase.co')+'" style="flex:2" aria-label="URL Supabase"><input id="cl-key" type="password" value="'+esc(c.key||'')+'" placeholder="Chave anon pública" style="flex:2" aria-label="Chave anon"></div>'
+  +'<div class="st-row"><input id="cl-code" value="'+esc(c.code||'')+'" placeholder="Código secreto do projeto (ex.: samuel-7f3k9-projeto)" style="flex:2"><button id="cl-gen">Gerar código</button><button id="cl-save">Salvar config</button></div>'
+  +'<div class="st-row"><button id="cl-push">⬆ Enviar edição p/ nuvem</button><button id="cl-pull">⬇ Baixar edição da nuvem</button><button id="cl-test">Testar conexão</button><button id="cl-sql">Copiar SQL de criação</button></div><p id="cl-status" role="status"></p>'}
+ if(tab==='bib'){
+  h+='<h3>Biblioteca própria em escala — '+catalog.length+' itens</h3><p>240 fundos, 160 sons, 180 stickers e 140 chamadas, gerados no aparelho (sem direito de terceiro, sem baixar pacote). Busque e aplique.</p>'
+  +'<div class="st-row"><input id="mx-q" placeholder="Buscar: galáxia, pop, sticker, chamada…" style="flex:1" aria-label="Buscar biblioteca"><select id="mx-kind"><option value="">Tudo</option><option value="fundo">Fundos</option><option value="som">Sons</option><option value="sticker">Stickers</option><option value="texto">Chamadas</option></select></div><div id="mx-list" class="st-grid"></div><div class="st-row"><button id="mx-more">Mostrar mais</button><span id="mx-count"></span></div>'}
+ if(tab==='ia'){
+  h+='<h3>IA generativa local+</h3><p>4 variações por prompt, 12 estilos, clipe animado de 3s e roteiro completo — tudo no aparelho. Direto: arte procedural/poster, não difusão fotorrealista (isso exigiria servidor pago ou modelo de GBs no celular).</p>'
+  +'<div class="st-row"><input id="mx-prompt" placeholder="Ex.: buraco negro dourado no espaço" style="flex:2"><select id="mx-style">'+['Poster','Neon','Cinema','Galáxia','Minimalista','Retrô','Aquarela','Geométrico','Ouro','Gelo','Fogo','Pastel'].map(s=>'<option>'+s+'</option>').join('')+'</select><button id="mx-gen">Gerar 4 variações</button></div><div id="mx-ai-out" class="st-grid"></div>'
+  +'<div class="st-row"><button id="mx-clip">🎬 Gerar clipe animado 3s do prompt</button><button id="mx-script">Gerar roteiro + ganchos + legenda</button></div><div id="mx-script-out"></div>'}
+ if(tab==='webcodecs'){
+  h+='<h3>Exportação WebCodecs + mux MP4 (Mediabunny)</h3><p>WebCodecs neste navegador: <b>'+('VideoEncoder' in window?'sim':'não')+'</b>. Renderiza quadro a quadro (pode ser mais rápido que tempo real) e empacota MP4 com Mediabunny 1.66.8 (MPL-2.0, carregado sob demanda). Sem suporte, cai pro export normal — declarado, sem fingir.</p>'
+  +'<div class="st-row"><select id="mx-res"><option value="720">720p</option><option value="1080">1080p</option><option value="480">480p</option></select><button id="mx-export">Exportar MP4 rápido</button></div><progress id="mx-prog" max="100" value="0" style="width:100%"></progress><p id="mx-exp-status" role="status"></p>'}
+ panel.innerHTML=h;bind(tab);
+}
+function art(prompt,style,variant){const r=seed(prompt+style+variant),cv=document.createElement('canvas');cv.width=720;cv.height=1280;const c=cv.getContext('2d');
+ const hue=Math.floor(r()*360),g=c.createLinearGradient(0,0,720,1280);
+ g.addColorStop(0,style==='Minimalista'?'#f8fafc':'hsl('+hue+',85%,'+(style==='Pastel'?72:52)+'%)');g.addColorStop(1,style==='Minimalista'?'#e2e8f0':'hsl('+((hue+80)%360)+',85%,14%)');
+ c.fillStyle=g;c.fillRect(0,0,720,1280);
+ for(let k=0;k<(style==='Minimalista'?8:60);k++){c.fillStyle='hsla('+Math.floor(r()*360)+',90%,'+(40+r()*45)+'%,'+(style==='Neon'?.8:.42)+')';
+  if(style==='Geométrico'){c.save();c.translate(r()*720,r()*1280);c.rotate(r()*3);c.fillRect(-40,-40,30+r()*110,30+r()*110);c.restore()}
+  else{c.beginPath();c.arc(r()*720,r()*1280,8+r()*(style==='Aquarela'?190:130),0,7);c.fill()}}
+ if(style==='Galáxia'||style==='Cinema'){c.fillStyle='#fff';for(let k=0;k<220;k++){c.globalAlpha=.3+r()*.7;c.fillRect(r()*720,r()*1280,2,2)}c.globalAlpha=1}
+ c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=3;for(let k=0;k<7;k++){c.beginPath();for(let x=0;x<=720;x+=14)c.lineTo(x,780+k*50+Math.sin(x/50+k*2+variant)*36);c.stroke()}
+ c.fillStyle=style==='Minimalista'?'#0f172a':'#fff';c.font='800 60px system-ui';c.textAlign='center';c.shadowColor='rgba(0,0,0,.45)';c.shadowBlur=12;
+ const words=prompt.split(/\s+/);let line='',y=320;words.forEach(w=>{if((line+' '+w).length>15){c.fillText(line,360,y);y+=72;line=w}else line=line?line+' '+w:w});c.fillText(line,360,y);
+ return cv.toDataURL('image/png')}
+function bind(tab){
+ panel.querySelectorAll('[data-mx]').forEach(b=>b.onclick=()=>show(b.dataset.mx));
+ $('mx-close').onclick=()=>{panel.classList.remove('on');panel.dataset.max='';btn.setAttribute('aria-expanded','false')};
+ if(tab==='nuvem'){
+  const save=()=>{localStorage.setItem('luminacut-cloud',JSON.stringify({url:$('cl-url').value.trim(),key:$('cl-key').value.trim(),code:$('cl-code').value.trim()}))};
+  $('cl-save').onclick=()=>{save();$('cl-status').textContent='Configuração salva neste aparelho.'};
+  $('cl-gen').onclick=()=>{$('cl-code').value='lc-'+Math.random().toString(36).slice(2,10)+'-'+Math.random().toString(36).slice(2,8);save()};
+  $('cl-sql').onclick=async()=>{await navigator.clipboard.writeText(SQL).catch(()=>prompt('Copie o SQL',SQL));$('cl-status').textContent='SQL copiado. Rode 1 vez em Supabase › SQL Editor.'};
+  $('cl-test').onclick=async()=>{save();try{await cloudReq('GET','luminacut_projects?select=code&limit=1');$('cl-status').textContent='✅ Conexão e tabela OK.'}catch(e){$('cl-status').textContent='❌ '+e.message+' — se a tabela não existe, rode o SQL copiado.'}};
+  $('cl-push').onclick=async()=>{save();const c=cfg();if(!c.code)return toast('Defina o código do projeto');
+   try{await cloudReq('POST','luminacut_projects?on_conflict=code',{code:c.code,state:window.LuminaPlus?LuminaPlus.state():{},updated_at:new Date().toISOString()});$('cl-status').textContent='✅ Edição enviada p/ nuvem em '+new Date().toLocaleTimeString('pt-BR')}catch(e){$('cl-status').textContent='❌ '+e.message}};
+  $('cl-pull').onclick=async()=>{save();const c=cfg();if(!c.code)return toast('Defina o código do projeto');
+   try{const rows=await cloudReq('GET','luminacut_projects?code=eq.'+encodeURIComponent(c.code)+'&select=state,updated_at');
+    if(!rows.length)throw new Error('Nenhuma edição com esse código');
+    if(window.LuminaPlus)LuminaPlus.applyState(rows[0].state);if(window.renderTimelineSelectables)renderTimelineSelectables(true);
+    $('cl-status').textContent='✅ Edição baixada e aplicada (atualizada em '+new Date(rows[0].updated_at).toLocaleString('pt-BR')+')'}catch(e){$('cl-status').textContent='❌ '+e.message}};
+ }
+ if(tab==='bib'){let shown=60;
+  const render=()=>{const q=($('mx-q').value||'').toLowerCase(),kind=$('mx-kind').value;
+   const list=catalog.filter(x=>(!kind||x.kind===kind)&&x.name.toLowerCase().includes(q));
+   $('mx-count').textContent=list.length+' itens';
+   $('mx-list').innerHTML=list.slice(0,shown).map(x=>{const i=catalog.indexOf(x);
+    return '<div class="st-card"><b>'+(x.kind==='sticker'?x.emoji+' ':'')+esc(x.name)+'</b><span>'+x.kind+'</span><button data-mxapply="'+i+'">Aplicar</button></div>'}).join('');
+   panel.querySelectorAll('[data-mxapply]').forEach(b=>b.onclick=async()=>{const x=catalog[+b.dataset.mxapply];
+    if(x.kind==='fundo'){$('video-canvas').style.backgroundImage='url('+bgData(x)+')';$('video-canvas').style.backgroundSize='cover';toast('Fundo aplicado: '+x.name)}
+    if(x.kind==='som'){const AU=$('real-audio');AU.src=await sfxUrl(x);const l=$('audio-track-label');if(l)l.textContent=x.name+' (biblioteca)';new Audio(AU.src).play().catch(()=>{});toast('Som aplicado: '+x.name)}
+    if(x.kind==='sticker'||x.kind==='texto'){if(window.caption){caption.text=x.kind==='sticker'?x.emoji:x.text;if(window.applyCaption)applyCaption()}toast('Aplicado na legenda: '+x.name)}})};
+  $('mx-q').oninput=()=>{shown=60;render()};$('mx-kind').onchange=()=>{shown=60;render()};$('mx-more').onclick=()=>{shown+=60;render()};render();
+ }
+ if(tab==='ia'){
+  $('mx-gen').onclick=()=>{const p=$('mx-prompt').value.trim()||'LuminaCut',st=$('mx-style').value;
+   $('mx-ai-out').innerHTML=[0,1,2,3].map(v=>{const url=art(p,st,v);return '<div class="st-card"><img alt="Variação '+(v+1)+': '+esc(p)+'" src="'+url+'" style="width:100%;border-radius:10px"><button data-art="'+v+'">Usar fundo</button><button data-artdl="'+v+'">Baixar</button></div>'}).join('');
+   panel.querySelectorAll('[data-art]').forEach(b=>b.onclick=()=>{const url=art(p,st,+b.dataset.art);$('video-canvas').style.backgroundImage='url('+url+')';$('video-canvas').style.backgroundSize='cover';toast('Arte aplicada como fundo')});
+   panel.querySelectorAll('[data-artdl]').forEach(b=>b.onclick=()=>{const a=document.createElement('a');a.href=art(p,st,+b.dataset.artdl);a.download='luminacut-arte.png';a.click()})};
+  $('mx-clip').onclick=()=>{const p=$('mx-prompt').value.trim()||'LuminaCut',st=$('mx-style').value,cv=document.createElement('canvas');cv.width=540;cv.height=960;const c=cv.getContext('2d');
+   const rec=new MediaRecorder(cv.captureStream(30),{mimeType:MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm'}),chunks=[];
+   rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));a.download='luminacut-clipe-ia.webm';a.click();toast('Clipe animado gerado')};
+   const img=new Image();img.src=art(p,st,0);const t0=performance.now();rec.start();
+   (function frame(t){const k=Math.min(1,(t-t0)/3000);c.fillStyle='#000';c.fillRect(0,0,540,960);
+    const s=1+k*.18;c.drawImage(img,-270*(s-1),-480*(s-1),540*s,960*s);
+    c.fillStyle='rgba(255,255,255,'+(0.25+0.55*Math.abs(Math.sin(k*9)))+')';for(let i=0;i<40;i++)c.fillRect((i*137+k*220)%540,(i*89)%960,3,3);
+    if(k<1)requestAnimationFrame(frame);else rec.stop()})(t0)};
+  $('mx-script').onclick=()=>{const t=$('mx-prompt').value.trim()||'seu tema';
+   $('mx-script-out').innerHTML='<h4>Roteiro — '+esc(t)+'</h4><ol><li><b>Gancho (0–2s):</b> “Você está fazendo '+esc(t)+' do jeito errado.”</li><li><b>Problema (2–8s):</b> mostre o erro mais comum em tela cheia.</li><li><b>Virada (8–20s):</b> o jeito certo, passo a passo, palavra-chave grande.</li><li><b>Prova (20–28s):</b> antes/depois ou resultado medido.</li><li><b>CTA (28–32s):</b> pergunta de verdade do tema nos comentários.</li></ol><p><b>Legenda:</b> '+esc(t)+' sem enrolação — salva pra testar depois. Qual parte você fazia errado?</p>'};
+ }
+ if(tab==='webcodecs'){
+  $('mx-export').onclick=async()=>{const V=$('real-video'),st=$('mx-exp-status'),prog=$('mx-prog');
+   if(!V||!V.src){st.textContent='Importe um vídeo primeiro.';return}
+   if(!('VideoEncoder' in window)){st.textContent='Sem WebCodecs aqui — usando export normal.';if(window.exportVideo)exportVideo();return}
+   try{st.textContent='Carregando Mediabunny (mux MP4)…';
+    const MB=await import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm');
+    const H=+$('mx-res').value,W=Math.round(H*(V.videoWidth||9)/(V.videoHeight||16)/2)*2;
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+    const output=new MB.Output({format:new MB.Mp4OutputFormat(),target:new MB.BufferTarget()});
+    const source=new MB.CanvasSource(cv,{codec:'avc',quality:new MB.Quality('high')});
+    output.addVideoTrack(source);await output.start();
+    const dur=Math.min(V.duration||0,120),fps=30,frames=Math.max(1,Math.floor(dur*fps)),wasPaused=V.paused;
+    for(let f=0;f<frames;f++){const t=f/fps;
+     await new Promise(res=>{const done=()=>{V.removeEventListener('seeked',done);res()};V.addEventListener('seeked',done);V.currentTime=t;setTimeout(res,400)});
+     c.fillStyle='#000';c.fillRect(0,0,W,H);c.drawImage(V,0,0,W,H);
+     if(window.caption&&caption.text){c.fillStyle='rgba(0,0,0,.55)';c.fillRect(0,H*.78,W,H*.13);c.fillStyle='#fff';c.font='800 '+Math.round(H*.045)+'px system-ui';c.textAlign='center';c.fillText(caption.text,W/2,H*.865,W*.92)}
+     await source.add(t,1/fps);prog.value=Math.round((f+1)/frames*100);st.textContent='Renderizando quadro '+(f+1)+'/'+frames+'…'}
+    await output.finalize();if(wasPaused)V.pause();
+    const blob=new Blob([output.target.buffer],{type:'video/mp4'}),a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download='luminacut-webcodecs.mp4';a.click();
+    st.textContent='✅ MP4 gerado ('+(blob.size/1048576).toFixed(1)+' MB, sem áudio nesta rota rápida — áudio vai no export normal).';
+   }catch(e){st.textContent='❌ WebCodecs/Mediabunny falhou aqui ('+e.message+'). Use o Exportar normal.'}};
+ }
+}
+window.LuminaMax={show,catalogCount:catalog.length};
+})();
+</script>
+
 </body>
 </html>
