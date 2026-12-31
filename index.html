@@ -747,7 +747,7 @@ async function exportVideo(){closeModal('export-modal');if(!V.src){showToast('Im
  V.currentTime=trim.start;await V.play();rec.start();showToast('Exportando em tempo real… não feche');
  (function draw(){c.fillStyle=bgColor;c.fillRect(0,0,W,H);c.filter=V.style.filter||'none';const sc=Math.min(W/V.videoWidth,H/V.videoHeight)*fx.zoom/100;c.save();c.translate(W/2,H/2);c.rotate(fx.rot*Math.PI/180);c.globalAlpha=fx.opacity/100;c.drawImage(V,-V.videoWidth*sc/2,-V.videoHeight*sc/2,V.videoWidth*sc,V.videoHeight*sc);c.restore();c.filter='none';
   if(caption.text&&layer.showText){c.fillStyle=caption.bg;c.fillRect(W*.06,H*(caption.pos/100)-H*.045,W*.88,H*.09);c.fillStyle=caption.color;c.font='800 '+(caption.size*H/640*(layer.scale/100))+'px '+caption.font;c.textAlign='center';c.fillText(caption.text,W/2,H*(caption.pos/100)+10,W*.86)}
-  if(sticker&&layer.showSticker){c.font=(H*.07)+'px system-ui';c.fillText(sticker,W*.88,H*.14)}
+  if(window.drawOvEls)drawOvEls(c,W,H,'video')
   if(avatar){c.font=(H*.1)+'px system-ui';c.fillText(avatar,W*.12,H*.86)}
   if(V.currentTime<trim.end&&!V.paused)requestAnimationFrame(draw);else{V.pause();rec.stop()}})();
 }
@@ -961,7 +961,7 @@ window.exportVideo=async function(){closeModal('export-modal');if(!clips.length)
     const gt=offset(i)+Math.max(0,V.currentTime-c.start)/(c.speed||1),s=segs.find(x=>gt>=x.start&&gt<=x.end);
     const txt=s?s.text:(segs.length?'':caption.text);
     if(txt&&layer.showText){ctx.fillStyle=caption.bg;ctx.fillRect(W*.06,H*(caption.pos/100)-H*.045,W*.88,H*.09);ctx.fillStyle=caption.color;ctx.font='800 '+(caption.size*H/640)+'px '+caption.font;ctx.textAlign='center';ctx.fillText(txt,W/2,H*(caption.pos/100)+10,W*.86)}
-    if(sticker){ctx.font=(H*.07)+'px system-ui';ctx.fillText(sticker,W*.88,H*.14)}
+    if(window.drawOvEls)drawOvEls(ctx,W,H,'video')
     toast('Exportando clipe '+(i+1)+'/'+clips.length+' · '+Math.round(gt/Math.max(1,total())*100)+'%');
     if(V.currentTime<c.end-.03&&!V.paused)requestAnimationFrame(draw);else{V.pause();done()}})()})}
  rec.stop();toast('Exportação concluída em '+Math.round((performance.now()-tStart)/1000)+'s')};
@@ -1036,6 +1036,96 @@ setInterval(()=>{if(kfs.length<1)return;const t=V.currentTime||0;let a=kfs[0],b=
  V.style.opacity=L(a.opacity,b.opacity)/100},80);
 $('plus-btn').onclick=()=>panel.classList.contains('on')?panel.classList.remove('on'):show('asr');
 window.LuminaPlus={show,state,applyState,get keyframes(){return kfs}};
+})();
+</script>
+<style>
+.ov-wrap{position:absolute;inset:0;z-index:9;overflow:hidden;pointer-events:none}
+.ov-el{pointer-events:auto;position:absolute;transform-origin:center;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;line-height:1.1;text-align:center;padding:2px}
+.ov-el.sel{outline:2px dashed #facc15;outline-offset:3px}
+.ov-h{position:absolute;width:26px;height:26px;border-radius:50%;background:#facc15;color:#000;font-size:15px;font-weight:900;display:none;align-items:center;justify-content:center;z-index:3;touch-action:none}
+.ov-el.sel .ov-h{display:flex}.ov-resize{right:-16px;bottom:-16px;cursor:nwse-resize}.ov-rot{left:50%;top:-34px;transform:translateX(-50%);cursor:grab}
+.ov-shape{border-radius:10px}
+</style>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const stores={photo:{els:[],sel:null,wrap:null},video:{els:[],sel:null,wrap:null}};
+let seq=0;
+function mkWrap(parent,key){const w=document.createElement('div');w.className='ov-wrap';w.id=key+'-elements';parent.appendChild(w);stores[key].wrap=w;
+ w.addEventListener('pointerdown',e=>{if(e.target===w){stores[key].sel=null;render(key);refreshPanel(key)}});return w}
+mkWrap($('photo-frame'),'photo');mkWrap($('video-canvas'),'video');
+$('photo-sticker').style.display='none';$('photo-text').style.display='none';$('preview-sticker').style.display='none';
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(key){const s=stores[key];s.wrap.innerHTML='';
+ s.els.forEach((el,i)=>{const d=document.createElement('div');d.className='ov-el'+(el.type==='shape'?' ov-shape':'')+(s.sel===el.id?' sel':'');d.dataset.id=el.id;
+  d.style.left=el.x+'%';d.style.top=el.y+'%';d.style.zIndex=i+1;d.style.transform='translate(-50%,-50%) rotate('+el.rot+'deg)';
+  d.style.fontSize=el.size+'px';d.style.color=el.color||'#fff';if(el.type==='text'){d.style.fontWeight='800';d.style.textShadow='0 2px 10px #000';d.style.whiteSpace='nowrap'}
+  if(el.type==='shape'){d.style.width=el.size*2.2+'px';d.style.height=el.size*1.4+'px';d.style.background=el.color}
+  else d.textContent=el.content;
+  d.innerHTML+=(s.sel===el.id?'<span class="ov-h ov-rot" data-h="rot" aria-label="Girar">↻</span><span class="ov-h ov-resize" data-h="resize" aria-label="Redimensionar">⤡</span>':'');
+  d.addEventListener('pointerdown',e=>startDrag(e,key,el,d));
+  s.wrap.appendChild(d)});}
+function startDrag(e,key,el,d){e.preventDefault();e.stopPropagation();const s=stores[key];s.sel=el.id;render(key);refreshPanel(key);
+ const node=s.wrap.querySelector('[data-id="'+el.id+'"]');const rect=s.wrap.getBoundingClientRect();const mode=e.target.dataset.h||'move';
+ const sx=e.clientX,sy=e.clientY,ox=el.x,oy=el.y,os=el.size,orot=el.rot;
+ const cx=rect.left+el.x/100*rect.width,cy=rect.top+el.y/100*rect.height;const a0=Math.atan2(sy-cy,sx-cx)*180/Math.PI;
+ function mv(ev){if(mode==='move'){el.x=Math.min(98,Math.max(2,ox+(ev.clientX-sx)/rect.width*100));el.y=Math.min(98,Math.max(2,oy+(ev.clientY-sy)/rect.height*100))}
+  else if(mode==='resize'){el.size=Math.min(180,Math.max(12,os+(ev.clientX-sx+ev.clientY-sy)/2))}
+  else{el.rot=Math.round(orot+(Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI-a0))}
+  render(key)}
+ function up(){removeEventListener('pointermove',mv);removeEventListener('pointerup',up);refreshPanel(key)}
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);}
+function add(key,type,content){const s=stores[key];const n=s.els.length;const el={id:'e'+(++seq)+Date.now(),type,content,x:30+(n%5)*10,y:30+(n%4)*12,size:type==='text'?30:52,rot:0,color:type==='shape'?'#2563eb':'#ffffff'};
+ s.els.push(el);s.sel=el.id;render(key);refreshPanel(key);if(window.showToast)showToast('Elemento adicionado — arraste para posicionar');return el}
+function cur(key){return stores[key].els.find(e=>e.id===stores[key].sel)}
+function act(key,what){const s=stores[key],i=s.els.findIndex(e=>e.id===s.sel);if(i<0)return;
+ if(what==='del')s.els.splice(i,1),s.sel=null;
+ if(what==='dup'){const c={...s.els[i],id:'e'+(++seq)+Date.now(),x:Math.min(90,s.els[i].x+6),y:Math.min(90,s.els[i].y+6)};s.els.splice(i+1,0,c);s.sel=c.id}
+ if(what==='front'&&i<s.els.length-1)[s.els[i],s.els[i+1]]=[s.els[i+1],s.els[i]];
+ if(what==='back'&&i>0)[s.els[i],s.els[i-1]]=[s.els[i-1],s.els[i]];
+ render(key);refreshPanel(key)}
+window.ovAct=act;window.ovAdd=add;
+window.ovSet=function(key,prop,val){const el=cur(key);if(!el)return;el[prop]=prop==='content'||prop==='color'?val:+val;render(key)};
+function panelHTML(key){const el=cur(key);const s=stores[key];
+ let h='<p class="sheet-note">'+s.els.length+' elemento(s). Toque para selecionar, arraste para mover, ⤡ redimensiona, ↻ gira. Cada toque num sticker adiciona outro.</p>';
+ if(el){h+='<div class="controls">'+(el.type!=='sticker'?'<label>Conteúdo<input value="'+esc(el.content)+'" oninput="ovSet(\''+key+'\',\'content\',this.value)"></label>':'')
+  +'<label>Cor<input type="color" value="'+(el.color||'#ffffff')+'" oninput="ovSet(\''+key+'\',\'color\',this.value)"></label>'
+  +'<label>Tamanho<input type="range" min="12" max="180" value="'+el.size+'" oninput="ovSet(\''+key+'\',\'size\',this.value)"></label>'
+  +'<label>Giro<input type="range" min="-180" max="180" value="'+el.rot+'" oninput="ovSet(\''+key+'\',\'rot\',this.value)"></label>'
+  +'<div class="row"><button class="sheet-chip" onclick="ovAct(\''+key+'\',\'dup\')">Duplicar</button><button class="sheet-chip" onclick="ovAct(\''+key+'\',\'front\')">Trazer p/ frente</button><button class="sheet-chip" onclick="ovAct(\''+key+'\',\'back\')">Enviar p/ trás</button><button class="sheet-chip" onclick="ovAct(\''+key+'\',\'del\')">Excluir</button></div></div>'}
+ return h}
+function refreshPanel(key){const b=$(key==='photo'?'photo-panel-body':'tool-panel-body');if(!b||!b.querySelector('.ov-panel'))return;
+ b.querySelector('.ov-panel').innerHTML=panelHTML(key)}
+const STICKERS=['⭐','❤️','🔥','✨','🎉','👍','😂','🚀','🎵','💯'];
+function stickerPanel(key){return '<div class="controls"><div class="row sticker-row">'+STICKERS.map(e=>'<button onclick="ovAdd(\''+key+'\',\'sticker\',\''+e+'\')" aria-label="Adicionar sticker '+e+'">'+e+'</button>').join('')+'</div><div class="ov-panel">'+panelHTML(key)+'</div></div>'}
+function textPanel(key){return '<div class="controls"><label>Novo texto<input id="ov-new-'+key+'" placeholder="Escreva aqui"></label><div class="row"><button class="sheet-chip" onclick="ovAdd(\''+key+'\',\'text\',document.getElementById(\'ov-new-'+key+'\').value||\'Texto\')">Adicionar texto</button><button class="sheet-chip" onclick="ovAdd(\''+key+'\',\'shape\',\'\')">Adicionar forma</button></div><div class="ov-panel">'+panelHTML(key)+'</div></div>'}
+/* Foto: intercepta texto/sticker e adiciona Camadas */
+if(typeof PHOTO_TOOLS!=='undefined'&&!PHOTO_TOOLS.some(t=>t[0]==='layers'))PHOTO_TOOLS.push(['layers','Camadas','layers']);
+const _spt=window.selectPhotoTool;
+window.selectPhotoTool=function(tool){if(tool==='sticker'){$('photo-panel-title').textContent='Stickers (vários)';$('photo-panel-body').innerHTML=stickerPanel('photo');document.querySelectorAll('#photo-toolbar button').forEach(b=>b.classList.toggle('on',b.dataset.ptool===tool));return}
+ if(tool==='text'||tool==='layers'){$('photo-panel-title').textContent=tool==='text'?'Texto na foto':'Camadas';$('photo-panel-body').innerHTML=textPanel('photo');document.querySelectorAll('#photo-toolbar button').forEach(b=>b.classList.toggle('on',b.dataset.ptool===tool));return}
+ return _spt(tool)};
+/* Vídeo: stickers múltiplos + camada */
+const _st=window.selectTool;
+window.selectTool=function(tool){const r=_st(tool);
+ if(tool==='stickers'){$('tool-panel-title').textContent='Stickers (vários)';$('tool-panel-body').innerHTML=stickerPanel('video')}
+ if(tool==='layer'){$('tool-panel-title').textContent='Camadas';$('tool-panel-body').innerHTML=textPanel('video')+'<div class="row" style="margin-top:8px"><button class="sheet-chip" onclick="selectTool(\'stickers\')">Adicionar stickers</button></div>'}
+ return r};
+window.setSticker=function(s){if(s)add('video','sticker',s)};
+window.clearOverlay=function(){stores.video.els=[];stores.video.sel=null;render('video');if(window.caption){caption.text='';applyCaption()}};
+/* Exportação desenha todos os elementos */
+window.drawOvEls=function(ctx,W,H,key){stores[key].els.forEach(el=>{ctx.save();ctx.translate(el.x/100*W,el.y/100*H);ctx.rotate(el.rot*Math.PI/180);
+ if(el.type==='shape'){ctx.fillStyle=el.color;const w=el.size*2.2*W/520,h=el.size*1.4*W/520;ctx.fillRect(-w/2,-h/2,w,h)}
+ else{ctx.font=(el.type==='text'?'800 ':'')+(el.size*W/520)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=el.color||'#fff';ctx.shadowColor='#000';ctx.shadowBlur=8;ctx.fillText(el.content,0,0)}
+ ctx.restore()})};
+const _ep=window.exportPhoto;
+window.exportPhoto=function(){const img=$('photo-img');if(!img.src){if(window.showToast)showToast('Importe uma foto primeiro');$('photo-input').click();return}
+ const cv=document.createElement('canvas');cv.width=1080;const[a,b]=photo.ratio.split('/').map(Number);cv.height=Math.round(1080*b/a);const ctx=cv.getContext('2d');
+ ctx.fillStyle=photo.bg;ctx.fillRect(0,0,cv.width,cv.height);ctx.filter=img.style.filter;ctx.save();ctx.translate(cv.width/2,cv.height/2);ctx.rotate(photo.rot*Math.PI/180);ctx.scale(photo.flip,1);
+ const sc=Math.min(cv.width/img.naturalWidth,cv.height/img.naturalHeight);ctx.drawImage(img,-img.naturalWidth*sc/2,-img.naturalHeight*sc/2,img.naturalWidth*sc,img.naturalHeight*sc);ctx.restore();ctx.filter='none';
+ drawOvEls(ctx,cv.width,cv.height,'photo');
+ cv.toBlob(bl=>{dl(URL.createObjectURL(bl),'luminacut-foto.png');showToast('Foto salva com todos os elementos')})};
+window.LuminaElements={stores,add,render};
 })();
 </script>
 </body>
