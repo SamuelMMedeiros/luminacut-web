@@ -1,370 +1,679 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>LuminaCut Studio — Editor de vídeo gratuito</title><meta name="description" content="Editor de vídeo no navegador: importe, corte, legenda personalizável e exporte sem marca d’água."><meta property="og:title" content="LuminaCut Studio"><meta property="og:description" content="Corte, legenda e exporte sem marca d’água, direto no navegador.">
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LuminaCut — Editor de vídeo gratuito</title>
+<meta name="description" content="Editor de vídeo no navegador: importe, corte, legenda personalizável e exporte sem marca d’água.">
+<meta property="og:title" content="LuminaCut">
+<meta property="og:description" content="Corte, legenda e exporte sem marca d’água, direto no navegador.">
 <style>
-*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%}body{background:#0f1115;color:#f1f5f9;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}svg.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}svg.ic.sm{width:16px;height:16px}svg.ic.lg{width:48px;height:48px;stroke-width:1.4}
-header{height:56px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;background:rgba(24,27,33,.97);border-bottom:1px solid rgba(58,64,76,.6);z-index:30}
-.logo{display:flex;align-items:center;gap:10px;text-align:left}.logo-badge{width:32px;height:32px;border-radius:12px;background:linear-gradient(135deg,#3b82f6,#4f46e5);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 8px 20px rgba(59,130,246,.25)}
-.logo-name{font-weight:600;font-size:14px;letter-spacing:-.02em;white-space:nowrap}.m3{font:600 10px ui-monospace,monospace;background:#0842a0;color:#a8c7fa;padding:2px 6px;border-radius:5px;margin-left:4px}.logo-sub{font-size:11px;color:#94a3b8}
-nav{display:flex;background:#22262f;border:1px solid rgba(58,64,76,.5);border-radius:999px;padding:4px;gap:2px}nav button{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:500;color:#cbd5e1;white-space:nowrap}nav button.on{background:#a8c7fa;color:#062e6f}
-.hactions{display:flex;align-items:center;gap:6px}.btn-export{display:flex;align-items:center;gap:6px;background:#a8c7fa;color:#062e6f;font-size:12px;font-weight:600;padding:7px 14px;border-radius:999px}.icon-btn{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#cbd5e1}.icon-btn:hover{background:#22262f}
-.account{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:999px;background:#22262f;border:1px solid rgba(58,64,76,.6);font-size:12px}.avatar{width:24px;height:24px;border-radius:50%;background:rgba(16,185,129,.18);color:#34d399;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
-main{flex:1;overflow-y:auto;width:100%;max-width:1152px;margin:0 auto;padding:24px}.hidden{display:none!important}
-.hero{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(90deg,#181b21,#22262f);border:1px solid rgba(58,64,76,.6);border-radius:24px;padding:24px;margin-bottom:24px}
-.hero h1{font-size:24px;letter-spacing:-.02em;margin-bottom:6px}.hero p{font-size:13px;color:#94a3b8;max-width:560px;line-height:1.5}
-.hero-btns{display:flex;flex-wrap:wrap;gap:10px}.btn-primary{display:flex;align-items:center;gap:8px;background:#a8c7fa;color:#062e6f;font-weight:600;font-size:14px;padding:12px 20px;border-radius:16px;box-shadow:0 10px 24px rgba(59,130,246,.15)}.btn-ghost{display:flex;align-items:center;gap:8px;background:#22262f;border:1px solid rgba(58,64,76,.7);font-weight:500;font-size:14px;padding:12px 16px;border-radius:16px}.purple{color:#c084fc}
-.row-between{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.row-between h2{font-size:14px;font-weight:600;display:inline}.chip{font:11px ui-monospace,monospace;background:#22262f;color:#94a3b8;padding:2px 8px;border-radius:999px;margin-left:8px}
-.seg{display:inline-flex;background:#181b21;border:1px solid rgba(58,64,76,.6);border-radius:12px;padding:4px}.seg button{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:8px;font-size:12px;color:#94a3b8}.seg button.on{background:#0842a0;color:#a8c7fa;font-weight:500}.muted{font-size:12px;color:#94a3b8}
-#projects-container.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}#projects-container.list{display:flex;flex-direction:column;gap:10px}
-.card{cursor:pointer;border-radius:16px;background:#181b21;border:1px solid rgba(58,64,76,.6);overflow:hidden;text-align:left;width:100%}.card:hover{border-color:rgba(168,199,250,.6)}
-.thumb{height:128px;position:relative;padding:12px;display:flex;flex-direction:column;justify-content:space-between}.thumb .top{display:flex;justify-content:space-between;align-items:flex-start}.ratio{font:10px ui-monospace,monospace;background:rgba(0,0,0,.5);color:#fff;padding:2px 8px;border-radius:999px}.dur{font:11px ui-monospace,monospace;background:rgba(0,0,0,.6);color:#fff;padding:2px 8px;border-radius:5px;align-self:flex-end}.cloud{color:#a8c7fa}.local{color:#94a3b8}
-.card-body{padding:14px}.card-name{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card-meta{font-size:11px;color:#94a3b8;margin-top:2px}
-.list-item{display:flex;align-items:center;justify-content:space-between;padding:12px;border-radius:16px;background:#181b21;border:1px solid rgba(58,64,76,.6);width:100%;text-align:left}.list-thumb{width:48px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font:10px ui-monospace,monospace;flex:none}
-h3.sec{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8;margin:24px 0 12px}
-.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.quick button{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:#181b21;border:1px solid rgba(58,64,76,.5);text-align:left}.quick button:hover{border-color:rgba(168,199,250,.5)}
-.qic{width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none}.amber{background:rgba(245,158,11,.15);color:#fbbf24}.pink{background:rgba(236,72,153,.15);color:#f472b6}.green{background:rgba(16,185,129,.15);color:#34d399}.red{background:rgba(239,68,68,.15);color:#f87171}
-.qname{font-size:12px;font-weight:600}.qsub{font-size:11px;color:#94a3b8}
-/* Editor */
-#view-editor{max-width:none;padding:0;display:flex;flex-direction:column;overflow:hidden}.editor-top{flex:1;display:flex;overflow:hidden;min-height:0}
-.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#090a0d;padding:16px;overflow:hidden;min-width:0}
-.stage-bar{width:100%;max-width:672px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;font-size:12px}
-.proj-pill{display:flex;align-items:center;gap:6px;background:rgba(24,27,33,.9);padding:5px 10px;border-radius:999px;border:1px solid rgba(58,64,76,.5);font-family:ui-monospace,monospace;color:#cbd5e1;white-space:nowrap;overflow:hidden}.dot{width:8px;height:8px;border-radius:50%;background:#34d399;flex:none}
-.asp{display:flex;gap:2px;background:rgba(24,27,33,.9);padding:4px;border-radius:999px;border:1px solid rgba(58,64,76,.5)}.asp button{padding:2px 8px;border-radius:999px;color:#94a3b8;font-size:12px}.asp button.on{background:#0842a0;color:#a8c7fa;font-weight:500}
-#video-canvas{position:relative;width:100%;max-width:512px;aspect-ratio:16/9;border-radius:16px;border:1px solid rgba(58,64,76,.8);overflow:hidden;display:flex;align-items:center;justify-content:center;box-shadow:0 24px 48px rgba(0,0,0,.5);transition:all .3s;background-image:linear-gradient(45deg,#1a1d24 25%,transparent 25%),linear-gradient(-45deg,#1a1d24 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#1a1d24 75%),linear-gradient(-45deg,transparent 75%,#1a1d24 75%);background-size:16px 16px}
-#video-bg-layer{position:absolute;inset:0;background:linear-gradient(135deg,#312e81,#0f172a,#1e3a8a);transition:all .5s}.preview-inner{position:relative;z-index:2;text-align:center;padding:0 24px;color:rgba(255,255,255,.35)}
-#preview-caption{color:#fff;font-weight:700;font-size:22px;letter-spacing:-.02em;text-shadow:0 2px 8px rgba(0,0,0,.9);margin-top:8px}
-.lut-badge{display:inline-block;margin-top:8px;font:10px ui-monospace,monospace;background:rgba(0,0,0,.5);color:#a8c7fa;padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.12)}
-.safe{position:absolute;inset:16px;border:1px dashed rgba(255,255,255,.12);border-radius:8px;pointer-events:none}
-.transport{margin-top:16px;display:flex;align-items:center;gap:16px;background:rgba(24,27,33,.9);border:1px solid rgba(58,64,76,.6);border-radius:999px;padding:6px 16px;font-family:ui-monospace,monospace;font-size:12px}
-#timecode-display{color:#a8c7fa;width:64px}.transport .total{color:#94a3b8}.play-btn{width:36px;height:36px;border-radius:50%;background:#a8c7fa;color:#062e6f;display:flex;align-items:center;justify-content:center}.split-btn{display:flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;font-family:Inter,system-ui,sans-serif}
-aside{width:288px;flex:none;background:#181b21;border-left:1px solid rgba(58,64,76,.7);display:flex;flex-direction:column;overflow-y:auto}
-.panel-head{padding:12px;border-bottom:1px solid rgba(58,64,76,.6);display:flex;align-items:center;justify-content:space-between;color:#a8c7fa}#tool-panel-title{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:#cbd5e1}
-#tool-panel-body{padding:16px;display:flex;flex-direction:column;gap:12px;font-size:12px}.tool-card{width:100%;padding:12px;border-radius:12px;background:#22262f;border:1px solid rgba(58,64,76,.5);text-align:left}.tool-card:hover{border-color:#a8c7fa}.tool-card b{color:#f1f5f9}.tool-card span{display:block;color:#94a3b8;font-size:11px;margin-top:2px}
-.lut-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lut-grid button{padding:8px;border-radius:8px;background:#22262f;border:1px solid rgba(58,64,76,.6);font-size:12px}
-input[type=text],select{width:100%;background:#22262f;border:1px solid #3a404c;border-radius:12px;padding:9px 12px;color:#f1f5f9;font-size:12px}
-.timeline{height:176px;flex:none;background:#12151b;border-top:1px solid rgba(58,64,76,.8);display:flex;flex-direction:column}
-.tool-bar{height:40px;flex:none;padding:0 12px;border-bottom:1px solid rgba(58,64,76,.5);display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none}.tool-bar::-webkit-scrollbar{display:none}
-.tool-btn{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;font-size:12px;color:#cbd5e1;white-space:nowrap}.tool-btn.on{background:#0842a0;color:#a8c7fa;font-weight:500}
-.tracks{flex:1;overflow-x:auto;overflow-y:hidden;padding:12px;position:relative;display:flex;flex-direction:column;gap:8px}
-#playhead{position:absolute;top:0;bottom:0;width:2px;background:#a8c7fa;z-index:5;pointer-events:none}#playhead:before{content:"";position:absolute;top:0;left:-5px;width:12px;height:12px;background:#a8c7fa;border-radius:0 0 4px 4px}
-.track{display:flex;align-items:center;gap:8px;min-width:560px}.track-label{width:64px;flex:none;font:10px ui-monospace,monospace;color:#94a3b8;display:flex;align-items:center;gap:4px}
-.clips{flex:1;display:flex;gap:4px}.clip{height:40px;border-radius:8px;padding:0 8px;display:flex;align-items:center;font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden}.clip.v1{width:50%;background:rgba(37,99,235,.3);border:1px solid rgba(96,165,250,.5)}.clip.v2{width:50%;background:rgba(79,70,229,.3);border:1px solid rgba(129,140,248,.5)}
-.clip.cap{height:28px;border-radius:6px;background:rgba(245,158,11,.25);border:1px solid rgba(251,191,36,.5);color:#fde68a;font-size:10px}.clip.aud{height:28px;width:100%;border-radius:6px;background:rgba(16,185,129,.2);border:1px solid rgba(52,211,153,.4);color:#a7f3d0;font-size:10px;justify-content:space-between}
-/* API */
-#view-api{max-width:1024px}#view-api h1{font-size:20px;display:flex;align-items:center;gap:8px}#view-api h1 svg{color:#a8c7fa}.api-sub{font-size:13px;color:#94a3b8;margin:4px 0 24px}
-.api-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.api-card{background:#181b21;border:1px solid rgba(58,64,76,.7);border-radius:16px;padding:16px}.api-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-size:12px;font-weight:600}.copy-btn{display:flex;align-items:center;gap:4px;background:#22262f;padding:4px 8px;border-radius:6px;font-size:11px;color:#e2e8f0}
-pre{background:#090a0d;font:11px/1.7 ui-monospace,monospace;padding:12px;border-radius:12px;overflow-x:auto}.cli{color:#6ee7b7}.api{color:#bfdbfe}.blue-t{color:#a8c7fa}.amber-t{color:#fcd34d}
-/* Modais */
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
-.modal-box{background:#181b21;border:1px solid #3a404c;border-radius:24px;width:100%;max-width:448px;padding:20px;box-shadow:0 24px 48px rgba(0,0,0,.5)}.modal-box.center{text-align:center;max-width:384px}
-.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.modal-head h3{font-size:16px;display:flex;align-items:center;gap:8px}.modal-head h3 svg{color:#a8c7fa}
-label.lab{display:block;font-size:12px;color:#94a3b8;margin:12px 0 4px}.publish-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.publish-grid button{padding:10px;border-radius:12px;background:#22262f;border:1px solid rgba(58,64,76,.6);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px}
-.btn-full{width:100%;background:#a8c7fa;color:#062e6f;font-weight:600;font-size:14px;padding:11px;border-radius:999px;margin-top:16px}.btn-full.ghost{background:#22262f;color:#e2e8f0;border:1px solid rgba(58,64,76,.6);font-size:12px;margin-top:8px}
-.account-ic{width:48px;height:48px;border-radius:16px;background:#0842a0;color:#a8c7fa;margin:0 auto 12px;display:flex;align-items:center;justify-content:center}
-.setting{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-radius:12px;background:#22262f;margin-bottom:10px;font-size:12px}.setting b{display:block}.setting span{color:#94a3b8}input[type=checkbox]{width:18px;height:18px;accent-color:#60a5fa;flex:none}
-#toast{position:fixed;bottom:20px;right:20px;left:20px;max-width:420px;margin-left:auto;background:#0842a0;color:#a8c7fa;border:1px solid rgba(168,199,250,.35);font-size:12px;font-weight:500;padding:10px 16px;border-radius:999px;box-shadow:0 16px 32px rgba(0,0,0,.4);z-index:60;display:flex;align-items:center;gap:8px}
-@media(max-width:760px){
- header{padding:0 8px;gap:6px}.logo-text,.btn-export,.account span{display:none}.account{padding:4px}
- nav button{padding:5px 9px;font-size:11px;gap:4px}nav svg.ic.sm{width:15px;height:15px}
- main{padding:16px}.hero{padding:20px}.hero h1{font-size:21px}.hero-btns{width:100%}.hero-btns button{flex:1;justify-content:center;white-space:nowrap;font-size:13px;padding:12px 8px}
- #projects-container.grid{grid-template-columns:1fr}.quick{grid-template-columns:1fr 1fr}.api-grid{grid-template-columns:1fr}
- .editor-top{flex-direction:column}.stage{padding:12px;justify-content:flex-start;overflow-y:auto}
- aside{width:100%;border-left:0;border-top:1px solid rgba(58,64,76,.7);max-height:190px}
- #preview-caption{font-size:18px}.transport{gap:10px;padding:6px 12px}
-}
-@media(min-width:761px) and (max-width:1024px){#projects-container.grid{grid-template-columns:1fr 1fr}.quick{grid-template-columns:1fr 1fr}}
-:focus-visible{outline:3px solid #a8c7fa;outline-offset:2px}button{min-height:44px}.icon-btn{width:44px;height:44px}nav button{min-height:44px}#real-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}.preview-inner{position:relative;z-index:2;pointer-events:none}.controls{display:grid;gap:10px}.controls label{font-size:12px;color:#cbd5e1}.controls input,.controls select,.controls textarea{width:100%;background:#0f1115;color:#f1f5f9;border:1px solid #475569;border-radius:10px;padding:10px}.row{display:flex;gap:8px;flex-wrap:wrap}.chip{background:#22262f;color:#f1f5f9;border:1px solid #475569;border-radius:999px;padding:8px 12px}@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}</style></head><body>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;background:#f6f7f9;color:#111827}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:48px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #2563eb;outline-offset:2px;border-radius:8px}
+svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+svg.ic.sm{width:20px;height:20px}
+.hidden{display:none!important}
+.muted{color:#4b5563;font-size:13px;line-height:1.5}
 
-<header>
- <button class="logo" onclick="switchView('home')" aria-label="LuminaCut — Projetos">
-  <span class="logo-badge"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18M7 5v14M17 5v14M10 12l5 3-5 3z"/></svg></span>
-  <span class="logo-text"><span class="logo-name">LuminaCut<span class="m3">M3</span></span><br><span class="logo-sub" id="header-subtitle">Biblioteca &amp; Estúdio</span></span>
- </button>
- <nav>
-  <button id="nav-home" class="on" onclick="switchView('home')"><svg class="ic sm" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Projetos</button>
-  <button id="nav-editor" onclick="switchView('editor')"><svg class="ic sm" viewBox="0 0 24 24"><path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></svg>Editor</button>
-  <button id="nav-api" onclick="switchView('api')"><svg class="ic sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>API &amp; CLI</button>
- </nav>
- <div class="hactions">
-  <button class="btn-export" onclick="openModal('export-modal')"><svg class="ic sm" viewBox="0 0 24 24"><path d="M12 15V4M8 7l4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg>Exportar</button>
-  <button class="icon-btn" onclick="openModal('settings-modal')" aria-label="Configurações"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>
-  <button class="account" onclick="openModal('account-modal')" aria-label="Conta / Modo Livre"><span class="avatar">L</span><span id="account-label">Modo Livre</span></button>
- </div>
-</header>
+/* ===== HOME CLARA ===== */
+#view-home{max-width:720px;margin:0 auto;padding:16px 16px 110px}
+.home-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 2px 18px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:-.02em}
+.brand-badge{width:38px;height:38px;border-radius:12px;background:#111827;color:#fff;display:flex;align-items:center;justify-content:center}
+.login-btn{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #d1d5db;border-radius:999px;padding:8px 14px 8px 8px;font-size:13px;font-weight:600;color:#111827}
+.login-btn .avatar{width:30px;height:30px;border-radius:50%;background:#e0e7ff;color:#3730a3;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+.hero-actions{display:grid;grid-template-columns:1.4fr 1fr;gap:12px;margin-bottom:26px}
+.new-video{background:#111827;color:#fff;border-radius:20px;padding:22px 18px;text-align:left;display:flex;flex-direction:column;gap:14px;min-height:132px}
+.new-video .plus{width:44px;height:44px;border-radius:50%;background:#fff;color:#111827;display:flex;align-items:center;justify-content:center}
+.new-video b{font-size:19px;display:block}
+.new-video span{font-size:13px;color:#d1d5db}
+.edit-photo{background:#fff;border:1px solid #e5e7eb;border-radius:20px;padding:22px 18px;text-align:left;display:flex;flex-direction:column;gap:14px;min-height:132px;color:#111827}
+.edit-photo .plus{width:44px;height:44px;border-radius:50%;background:#eef2ff;color:#3730a3;display:flex;align-items:center;justify-content:center}
+.edit-photo b{font-size:17px;display:block}
+.edit-photo span{font-size:13px;color:#4b5563}
+h2.sec{font-size:17px;font-weight:800;margin:6px 2px 14px;letter-spacing:-.01em}
+.tools-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:28px}
+.tool-tile{background:#fff;border:1px solid #e5e7eb;border-radius:18px;padding:16px 8px 12px;display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center;color:#111827;min-height:96px}
+.tool-tile:active{background:#eef2ff}
+.tool-tile .tic{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.tool-tile .tname{font-size:12.5px;font-weight:600;line-height:1.25}
+.c1{background:#dbeafe;color:#1d4ed8}.c2{background:#fce7f3;color:#be185d}.c3{background:#ede9fe;color:#6d28d9}
+.c4{background:#d1fae5;color:#047857}.c5{background:#fee2e2;color:#b91c1c}.c6{background:#fef3c7;color:#b45309}
+.project-row{display:flex;align-items:center;gap:14px;width:100%;background:#fff;border:1px solid #e5e7eb;border-radius:18px;padding:12px;text-align:left;margin-bottom:10px;color:#111827}
+.project-thumb{width:56px;height:72px;border-radius:12px;flex:none;display:flex;align-items:flex-end;padding:6px;color:#fff;font:600 10px ui-monospace,monospace}
+.project-row b{font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52vw}
+.project-row span{font-size:12.5px;color:#4b5563}
+.project-row .chev{margin-left:auto;color:#6b7280}
+.empty-note{background:#fff;border:1px dashed #d1d5db;border-radius:18px;padding:18px;text-align:center;color:#4b5563;font-size:13px;line-height:1.5}
+.section-pane{display:none}
+.section-pane.on{display:block}
+.model-card{background:#fff;border:1px solid #e5e7eb;border-radius:18px;padding:18px;margin-bottom:12px}
+.model-card b{font-size:15px;display:block;margin-bottom:4px}
+.model-card p{font-size:13px;color:#4b5563;line-height:1.5;margin-bottom:12px}
+.chip-btn{background:#111827;color:#fff;border-radius:999px;padding:10px 18px;font-size:13px;font-weight:700}
+.chip-btn.light{background:#eef2ff;color:#3730a3}
 
+/* Bottom nav (home) */
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.97);border-top:1px solid #e5e7eb;display:flex;z-index:40;padding-bottom:env(safe-area-inset-bottom)}
+.bottom-nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:9px 2px 8px;font-size:11px;font-weight:600;color:#4b5563;min-height:60px}
+.bottom-nav button.on{color:#111827}
+.bottom-nav button.on svg{stroke-width:2.3}
+
+/* ===== EDITOR PRETO ===== */
+#view-editor{position:fixed;inset:0;background:#000;color:#fff;display:flex;flex-direction:column;z-index:30}
+.editor-topbar{flex:none;display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top))}
+.icon-btn{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+.icon-btn:active{background:#262626}
+.editor-title{flex:1;min-width:0;text-align:center}
+.editor-title b{font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.editor-title span{font-size:11px;color:#a3a3a3}
+.btn-export{background:#fff;color:#000;font-weight:800;font-size:14px;border-radius:999px;padding:12px 20px;flex:none}
+.stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px 14px;position:relative}
+#video-canvas{position:relative;width:100%;max-width:520px;max-height:100%;aspect-ratio:9/16;background:#171717;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#real-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.empty-preview{position:relative;z-index:2;text-align:center;padding:24px;color:#d4d4d4}
+.empty-preview svg{width:56px;height:56px;margin:0 auto 12px;color:#a3a3a3}
+.empty-preview b{display:block;font-size:16px;color:#fff;margin-bottom:6px}
+.empty-preview p{font-size:13px;line-height:1.5;margin-bottom:16px}
+.empty-preview button{background:#fff;color:#000;font-weight:800;border-radius:999px;padding:12px 22px;font-size:14px}
+#preview-caption{position:absolute;left:8%;right:8%;bottom:9%;z-index:3;text-align:center;color:#fff;font-weight:800;font-size:22px;line-height:1.25;text-shadow:0 2px 8px rgba(0,0,0,.9);pointer-events:none}
+#preview-sticker{position:absolute;top:10%;right:8%;z-index:3;font-size:44px;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.transport{flex:none;display:flex;align-items:center;justify-content:center;gap:18px;padding:8px 16px 4px;font-family:ui-monospace,monospace;font-size:13px}
+.transport .cur{color:#fff;font-weight:700}
+.transport .tot{color:#a3a3a3}
+.play-btn{width:52px;height:52px;border-radius:50%;background:#262626;color:#fff;display:flex;align-items:center;justify-content:center}
+.play-btn svg{width:26px;height:26px}
+.add-row{flex:none;display:flex;gap:10px;padding:8px 16px}
+.add-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:#1c1c1e;border:1px solid #333;border-radius:14px;padding:12px;font-size:13.5px;font-weight:700;color:#fff}
+.add-btn:active{background:#2c2c2e}
+
+/* Timeline */
+.timeline-wrap{flex:none;position:relative;background:#0a0a0a;padding:10px 0 12px}
+.playhead{position:absolute;top:2px;bottom:4px;left:50%;width:2px;background:#fff;z-index:5;pointer-events:none;transform:translateX(-1px)}
+.playhead::before{content:"";position:absolute;top:0;left:-5px;width:12px;height:12px;background:#fff;border-radius:3px}
+.timeline-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.timeline-scroll::-webkit-scrollbar{display:none}
+.timeline-inner{width:max-content;padding:0 50vw;display:flex;flex-direction:column;gap:6px}
+.filmstrip{display:flex;gap:2px}
+.filmstrip .frame{width:52px;height:64px;border-radius:6px;flex:none;background-size:cover;background-position:center;background-color:#262626;border:1px solid #333}
+.track-bar{display:flex;align-items:center;gap:8px;height:34px;border-radius:8px;padding:0 12px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden}
+.track-bar.text-track{background:#3b2f0b;color:#fde68a;border:1px solid #92600a}
+.track-bar.audio-track{background:#052e22;color:#6ee7b7;border:1px solid #065f46}
+.track-bar svg{width:16px;height:16px}
+.trim-marks{display:flex;justify-content:space-between;font:11px ui-monospace,monospace;color:#a3a3a3;padding:0 2px}
+
+/* Painel da ferramenta */
+.tool-sheet{flex:none;background:#141414;border-top:1px solid #2a2a2a;max-height:38vh;overflow-y:auto;padding:14px 16px}
+.tool-sheet h3{font-size:14px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between}
+.tool-sheet .close-sheet{width:40px;height:40px;min-height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#d4d4d4}
+.controls{display:grid;gap:12px}
+.controls label{font-size:13px;color:#e5e5e5;display:grid;gap:6px}
+.controls input,.controls select,.controls textarea{width:100%;background:#262626;color:#fff;border:1px solid #404040;border-radius:12px;padding:12px;font:inherit;font-size:14px;min-height:48px}
+.controls input[type=range]{padding:0;accent-color:#fff}
+.controls input[type=color]{padding:4px;height:48px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.sheet-chip{background:#262626;border:1px solid #404040;color:#fff;border-radius:999px;padding:11px 16px;font-size:13px;font-weight:600}
+.sheet-chip.on{background:#fff;color:#000;border-color:#fff}
+.sheet-note{font-size:12.5px;color:#a3a3a3;line-height:1.55}
+.sticker-row button{font-size:30px;width:56px;height:56px;border-radius:14px;background:#262626;border:1px solid #404040}
+
+/* Barra inferior do editor */
+.editor-toolbar{flex:none;display:flex;overflow-x:auto;scrollbar-width:none;background:#000;border-top:1px solid #262626;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.editor-toolbar::-webkit-scrollbar{display:none}
+.editor-toolbar button{flex:none;width:72px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;font-size:11px;font-weight:600;color:#d4d4d4;border-radius:12px;min-height:62px}
+.editor-toolbar button.on{color:#fff;background:#262626}
+
+/* ===== MODAIS ===== */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:0}
+@media(min-width:640px){.modal{align-items:center;padding:16px}}
+.modal-box{background:#fff;color:#111827;border-radius:24px 24px 0 0;width:100%;max-width:440px;padding:22px 20px calc(22px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto}
+@media(min-width:640px){.modal-box{border-radius:24px}}
+.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.modal-head h3{font-size:18px;letter-spacing:-.01em}
+.modal .icon-btn{color:#111827}
+.modal p.sub{font-size:13.5px;color:#4b5563;line-height:1.55;margin-bottom:18px}
+.social-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;border:1px solid #d1d5db;border-radius:999px;padding:14px;font-size:15px;font-weight:700;color:#111827;background:#fff;margin-bottom:10px}
+.social-btn:active{background:#f3f4f6}
+.social-btn svg{width:22px;height:22px;flex:none}
+.divider{display:flex;align-items:center;gap:12px;color:#6b7280;font-size:12px;margin:16px 0}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:#e5e7eb}
+.modal label.lab{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}
+.modal input,.modal select{width:100%;border:1px solid #d1d5db;border-radius:12px;padding:13px;font:inherit;font-size:15px;min-height:50px;color:#111827;background:#fff}
+.btn-full{width:100%;background:#111827;color:#fff;font-weight:800;font-size:15px;padding:15px;border-radius:999px;margin-top:16px}
+.btn-full.ghost{background:#f3f4f6;color:#111827;margin-top:10px}
+.optional-tag{font-size:11px;font-weight:700;background:#ecfdf5;color:#065f46;border-radius:999px;padding:3px 9px;vertical-align:2px;margin-left:6px}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:440px;margin:0 auto;background:#111827;color:#fff;font-size:13.5px;font-weight:600;padding:14px 18px;border-radius:16px;z-index:80;display:flex;align-items:center;gap:10px;box-shadow:0 16px 32px rgba(0,0,0,.35)}
+#toast svg{color:#34d399}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ HOME ============ -->
 <main id="view-home">
- <section class="hero">
-  <div><h1>Crie sem limites no Android e Web</h1><p>Edição em 4K, legendas por IA, recorte de fundo e renderização nativa. Seus projetos ficam prontos para continuar onde você parou.</p></div>
-  <div class="hero-btns">
-   <button class="btn-primary" onclick="document.getElementById('file-input').click()"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Novo Projeto</button>
-   <button class="btn-ghost" onclick="switchView('editor');selectTool('ai')"><svg class="ic purple" viewBox="0 0 24 24"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Ferramentas IA</button>
+  <div class="home-top">
+    <div class="brand"><span class="brand-badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18M7 5v14M17 5v14M10.5 12l4.5 2.6-4.5 2.6z"/></svg></span>LuminaCut</div>
+    <button class="login-btn" onclick="openModal('login-modal')" aria-label="Entrar ou ver conta (opcional)">
+      <span class="avatar" id="account-avatar">L</span><span id="account-label">Entrar</span>
+    </button>
   </div>
- </section>
 
- <section class="row-between">
-  <div><h2>Meus Projetos</h2><span class="chip" id="proj-count">3 locais</span></div>
-  <div style="display:flex;align-items:center;gap:8px"><span class="muted">Layout da Home:</span>
-   <div class="seg">
-    <button id="btn-layout-grid" class="on" onclick="setHomeLayout('grid')"><svg class="ic sm" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Grade</button>
-    <button id="btn-layout-list" onclick="setHomeLayout('list')"><svg class="ic sm" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="5" cy="6" r="1" fill="currentColor"/><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="5" cy="18" r="1" fill="currentColor"/></svg>Lista</button>
-   </div>
-  </div>
- </section>
+  <!-- Aba: Editar -->
+  <section class="section-pane on" id="pane-edit" aria-label="Editar">
+    <div class="hero-actions">
+      <button class="new-video" onclick="document.getElementById('file-input').click()">
+        <span class="plus"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+        <span><b>Novo vídeo</b><span>Importe e edite sem marca d’água</span></span>
+      </button>
+      <button class="edit-photo" onclick="document.getElementById('photo-input').click()">
+        <span class="plus"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5-4 4 3 3-2 6 4"/></svg></span>
+        <span><b>Editar foto</b><span>Ajustes e filtros rápidos</span></span>
+      </button>
+    </div>
 
- <section id="projects-container" class="grid"></section>
+    <h2 class="sec">Ferramentas</h2>
+    <div class="tools-grid" id="tools-grid"></div>
 
- <h3 class="sec">Acesso Rápido</h3>
- <section class="quick">
-  <button onclick="switchView('editor');selectTool('captions')"><span class="qic amber"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h4M13 12h4M7 16h7"/></svg></span><span><span class="qname">Auto Legendas</span><br><span class="qsub">Whisper IA</span></span></button>
-  <button onclick="switchView('editor');selectTool('effects')"><span class="qic pink"><svg class="ic" viewBox="0 0 24 24"><path d="M15 4l5 5L8 21H3v-5zM13 6l5 5M19 3v3M22 6h-3"/></svg></span><span><span class="qname">Remover Fundo</span><br><span class="qsub">Smart Cutout</span></span></button>
-  <button onclick="switchView('editor');selectTool('audio')"><span class="qic green"><svg class="ic" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></span><span><span class="qname">Beat Sync</span><br><span class="qsub">Áudio &amp; Voz</span></span></button>
-  <button onclick="openModal('export-modal')"><span class="qic red"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9.5l5 2.5-5 2.5z"/></svg></span><span><span class="qname">Postar YouTube</span><br><span class="qsub">Direto do app</span></span></button>
- </section>
+    <h2 class="sec">Meus projetos</h2>
+    <div id="projects-container"></div>
+  </section>
+
+  <!-- Aba: Modelos -->
+  <section class="section-pane" id="pane-models" aria-label="Modelos">
+    <h2 class="sec">Modelos</h2>
+    <div class="model-card"><b>Legenda chamativa</b><p>Comece com legenda grande no estilo palavra-chave, pronta para vídeo vertical.</p>
+      <button class="chip-btn" onclick="startFromModel('Palavra-chave')">Usar modelo</button></div>
+    <div class="model-card"><b>Legenda karaokê</b><p>Texto amarelo sobre caixa escura, fácil de ler em qualquer fundo.</p>
+      <button class="chip-btn" onclick="startFromModel('Karaokê')">Usar modelo</button></div>
+    <div class="model-card"><b>Limpo e direto</b><p>Legenda branca discreta para tutorial, aula e vídeo explicativo.</p>
+      <button class="chip-btn" onclick="startFromModel('Limpo')">Usar modelo</button></div>
+  </section>
+
+  <!-- Aba: Lab IA -->
+  <section class="section-pane" id="pane-lab" aria-label="Laboratório de IA">
+    <h2 class="sec">Lab IA</h2>
+    <div class="model-card"><b>Legendas automáticas</b><p>Transcreva sua voz com o reconhecimento do navegador e gere a legenda do vídeo.</p>
+      <button class="chip-btn" onclick="openEditorTool('captions')">Abrir legendas</button></div>
+    <div class="model-card"><b>Cortador inteligente</b><p>Defina início e fim do corte com precisão de décimos de segundo na linha do tempo.</p>
+      <button class="chip-btn" onclick="openEditorTool('edit')">Abrir corte</button></div>
+    <div class="model-card"><b>Gerador de mídia e Avatar IA</b><p>Recursos em preparação. Por enquanto, importe seu vídeo e use legendas, filtros e ajustes reais do editor.</p>
+      <button class="chip-btn light" onclick="showToast('Gerador de mídia em preparação — sem promessa falsa por aqui')">Ver estado</button></div>
+  </section>
+
+  <!-- Aba: Biblioteca -->
+  <section class="section-pane" id="pane-library" aria-label="Biblioteca">
+    <h2 class="sec">Biblioteca</h2>
+    <div id="library-container"></div>
+    <p class="muted" style="margin-top:10px">Projetos e legenda ficam salvos neste aparelho. Sem conta, sem nuvem obrigatória.</p>
+  </section>
+
+  <!-- Aba: Eu -->
+  <section class="section-pane" id="pane-me" aria-label="Minha conta">
+    <h2 class="sec">Eu</h2>
+    <div class="model-card"><b id="me-name">Visitante</b><p id="me-desc">Você está usando o LuminaCut sem conta. Entrar é opcional e não bloqueia nenhuma edição.</p>
+      <button class="chip-btn" onclick="openModal('login-modal')">Entrar (opcional)</button></div>
+    <div class="model-card"><b>Exportação</b><p>Vídeos exportados saem sem marca d’água, direto do navegador.</p>
+      <button class="chip-btn light" onclick="openEditorTool('edit')">Ir para o editor</button></div>
+  </section>
 </main>
 
-<main id="view-editor" class="hidden">
- <div class="editor-top">
+<nav class="bottom-nav" id="bottom-nav" aria-label="Navegação principal">
+  <button class="on" data-pane="edit" onclick="switchPane('edit',this)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.5L20 19M8 15.5L20 5"/></svg>Editar</button>
+  <button data-pane="models" onclick="switchPane('models',this)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Modelos</button>
+  <button data-pane="lab" onclick="switchPane('lab',this)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Lab IA</button>
+  <button data-pane="library" onclick="switchPane('library',this)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg>Biblioteca</button>
+  <button data-pane="me" onclick="switchPane('me',this)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5"/></svg>Eu</button>
+</nav>
+
+<!-- ============ EDITOR ============ -->
+<main id="view-editor" class="hidden" aria-label="Editor de vídeo">
+  <div class="editor-topbar">
+    <button class="icon-btn" onclick="closeEditor()" aria-label="Voltar para a tela inicial"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="editor-title"><b id="active-project-name">Novo projeto</b><span id="editor-status">Salvo neste aparelho</span></div>
+    <button class="btn-export" onclick="openModal('export-modal')">Exportar</button>
+  </div>
+
   <div class="stage">
-   <div class="stage-bar">
-    <span class="proj-pill"><span class="dot"></span><span id="active-project-name">Vlog_Patos_4K.lcut</span></span>
-    <div class="asp">
-     <button id="asp-9-16" onclick="setAspect('9:16')">9:16</button>
-     <button id="asp-16-9" class="on" onclick="setAspect('16:9')">16:9</button>
-     <button id="asp-1-1" onclick="setAspect('1:1')">1:1</button>
+    <div id="video-canvas">
+      <video id="real-video" playsinline aria-label="Prévia do vídeo importado"></video>
+      <div class="empty-preview" id="empty-preview">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.5l5 2.5-5 2.5z"/></svg>
+        <b>Nenhum vídeo ainda</b>
+        <p>Importe um vídeo do aparelho para cortar, legendar e exportar.</p>
+        <button onclick="document.getElementById('file-input').click()">Importar vídeo</button>
+      </div>
+      <div id="preview-sticker" aria-hidden="true"></div>
+      <p id="preview-caption"></p>
     </div>
-   </div>
-   <div id="video-canvas">
-    <video id="real-video" playsinline aria-label="Prévia do vídeo importado"></video><div id="video-bg-layer"></div>
-    <div class="preview-inner">
-     <svg class="ic lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg>
-     <p id="preview-caption">"Criando o próximo nível de edição..."</p>
-     <span class="lut-badge" id="preview-filter-badge">LUT: Padrão</span>
-    </div>
-    <div class="safe"></div>
-   </div>
-   <div class="transport">
-    <span id="timecode-display">00:00.00</span>
-    <button class="play-btn" onclick="togglePlay()" aria-label="Reproduzir ou pausar"><svg class="ic" id="play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
-    <span class="total">00:15.00</span>
-    <button class="split-btn" onclick="splitClip()"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.5L20 19M8 15.5L20 5"/></svg>Dividir</button>
-   </div>
   </div>
-  <aside>
-   <div class="panel-head"><span id="tool-panel-title">Ferramentas IA</span><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/></svg></div>
-   <div id="tool-panel-body"></div>
-  </aside>
- </div>
- <div class="timeline">
-  <div class="tool-bar">
-   <button class="tool-btn" id="tbtn-edit" onclick="selectTool('edit')"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.5L20 19M8 15.5L20 5"/></svg>Editar</button>
-   <button class="tool-btn" id="tbtn-audio" onclick="selectTool('audio')"><svg class="ic sm" viewBox="0 0 24 24"><path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/></svg>Áudio</button>
-   <button class="tool-btn" id="tbtn-captions" onclick="selectTool('captions')"><svg class="ic sm" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h4M13 12h4M7 16h7"/></svg>Legendas</button>
-   <button class="tool-btn" id="tbtn-effects" onclick="selectTool('effects')"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="15.5" cy="10" r="1" fill="currentColor"/><path d="M12 21c4 0 3-3 6-3"/></svg>Cor &amp; Efeitos</button>
-   <button class="tool-btn on" id="tbtn-ai" onclick="selectTool('ai')"><svg class="ic sm" viewBox="0 0 24 24"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/></svg>IA Studio</button>
-  </div>
-  <div class="tracks" id="timeline-tracks">
-   <div id="playhead" style="left:120px"></div>
-   <div class="track"><span class="track-label"><svg class="ic sm" viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg>Vídeo</span>
-    <div class="clips"><div class="clip v1">CLIPE_01_INTRO.mp4</div><div class="clip v2" id="second-clip">CLIPE_02_ACAO.mp4</div></div></div>
-   <div class="track"><span class="track-label"><svg class="ic sm" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Texto</span>
-    <div class="clips"><div class="clip cap" style="width:33%;margin-left:40px">Legenda Auto #1</div><div class="clip cap" style="width:25%">Legenda Auto #2</div></div></div>
-   <div class="track"><span class="track-label"><svg class="ic sm" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>Áudio</span>
-    <div class="clips"><div class="clip aud"><span>Trilha_Lofi_Beat.wav (Auto-Ducking)</span><span>00:15</span></div></div></div>
-  </div>
- </div>
-<input id="file-input" type="file" accept="video/*" hidden aria-label="Importar vídeo"></main>
 
-<main id="view-api" class="hidden">
- <h1><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>Automação via API &amp; CLI</h1>
- <p class="api-sub">Permita que outros aplicativos, bots ou pipelines CI/CD controlem o LuminaCut sem abrir a interface gráfica.</p>
- <div class="api-grid">
-  <div class="api-card"><div class="api-head"><span class="blue-t">Comando CLI (luminacut-cli)</span><button class="copy-btn" onclick="copyCode('cli-code')"><svg class="ic sm" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Copiar</button></div>
-  <pre class="cli" id="cli-code">luminacut render ./Vlog_Patos_4K.lcut.json \
-  --resolution 4k \
-  --fps 60 \
-  --codec h265 \
-  --auto-captions pt-BR \
-  --publish youtube \
-  --privacy unlisted</pre></div>
-  <div class="api-card"><div class="api-head"><span class="amber-t">REST API Payload (POST /v1/jobs/render)</span><button class="copy-btn" onclick="copyCode('api-code')"><svg class="ic sm" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Copiar</button></div>
-  <pre class="api" id="api-code">{
-  "project_id": "vlog_patos_4k",
-  "preset": "youtube_4k_60fps",
-  "ai_enhancements": ["auto_captions", "denoise"],
-  "webhook_url": "https://api.seuapp.com/done"
-}</pre></div>
- </div>
+  <div class="transport">
+    <span class="cur" id="timecode-display">00:00.00</span>
+    <button class="play-btn" onclick="togglePlay()" aria-label="Reproduzir ou pausar"><svg class="ic" id="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+    <span class="tot" id="duration-display">00:00.00</span>
+  </div>
+
+  <div class="add-row">
+    <button class="add-btn" onclick="document.getElementById('audio-input').click()"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Adicionar áudio</button>
+    <button class="add-btn" onclick="selectTool('text')"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Adicionar texto</button>
+  </div>
+
+  <div class="timeline-wrap">
+    <div class="playhead" aria-hidden="true"></div>
+    <div class="timeline-scroll" id="timeline-scroll" tabindex="0" aria-label="Linha do tempo — arraste para navegar pelo vídeo">
+      <div class="timeline-inner" id="timeline-inner">
+        <div class="filmstrip" id="filmstrip" aria-hidden="true"></div>
+        <div class="track-bar text-track" id="text-track"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span id="text-track-label">Legenda</span></div>
+        <div class="track-bar audio-track hidden" id="audio-track"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg><span id="audio-track-label">Áudio</span></div>
+        <div class="trim-marks"><span id="trim-start-mark">Início 0.0s</span><span id="trim-end-mark">Fim 0.0s</span></div>
+      </div>
+    </div>
+  </div>
+
+  <section class="tool-sheet hidden" id="tool-sheet" aria-label="Painel da ferramenta">
+    <h3><span id="tool-panel-title">Ferramenta</span>
+      <button class="close-sheet" onclick="closeSheet()" aria-label="Fechar painel"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h3>
+    <div id="tool-panel-body"></div>
+  </section>
+
+  <nav class="editor-toolbar" id="editor-toolbar" aria-label="Ferramentas do editor"></nav>
 </main>
 
-<div id="export-modal" class="modal hidden"><div class="modal-box">
- <div class="modal-head"><h3><svg class="ic" viewBox="0 0 24 24"><path d="M12 15V4M8 7l4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg>Exportar &amp; Publicar</h3>
- <button class="icon-btn" onclick="closeModal('export-modal')" aria-label="Fechar"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
- <label class="lab">Resolução &amp; Taxa de Quadros</label>
- <select id="export-res" aria-label="Resolução de exportação"><option value="1080">1080p • sem marca d’água</option><option value="720">720p • leve</option><option value="480">480p • rápido</option></select>
- <label class="lab">Publicação Direta (Opcional)</label>
- <div class="publish-grid">
-  <button onclick="showToast('Conectado à API do YouTube Data v3')"><svg class="ic" style="color:#f87171" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9.5l5 2.5-5 2.5z"/></svg>YouTube</button>
-  <button onclick="showToast('Preparando formato Reels 9:16')"><svg class="ic" style="color:#f472b6" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18M7 5l3 4M13 5l3 4"/></svg>Reels</button>
-  <button onclick="showToast('Preparando formato TikTok')"><svg class="ic" style="color:#22d3ee" viewBox="0 0 24 24"><path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/></svg>TikTok</button>
- </div>
- <button class="btn-full" onclick="exportVideo()">Iniciar Renderização</button>
-</div></div>
+<input id="file-input" type="file" accept="video/*" hidden aria-label="Importar vídeo">
+<input id="photo-input" type="file" accept="image/*" hidden aria-label="Importar foto">
+<input id="audio-input" type="file" accept="audio/*" hidden aria-label="Importar áudio">
+<audio id="real-audio" hidden></audio>
 
-<div id="account-modal" class="modal hidden"><div class="modal-box center">
- <div class="account-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M7 18a4 4 0 1 1 .6-7.96A5.5 5.5 0 0 1 18.3 12 3.5 3.5 0 0 1 17.5 18z"/><path d="M12 12v7M9.5 16.5L12 14l2.5 2.5"/></svg></div>
- <h3 style="font-size:16px;margin-bottom:6px">Conta LuminaCut</h3>
- <p class="muted" style="line-height:1.5">Você pode usar o app livremente offline ou criar uma conta para sincronizar projetos entre Android e Web.</p>
- <button class="btn-full" style="font-size:12px" onclick="toggleAccount(true)">Entrar com Google (Sincronizar Nuvem)</button>
- <button class="btn-full ghost" onclick="toggleAccount(false)">Continuar no Modo Livre (Offline)</button>
-</div></div>
+<!-- ============ LOGIN (opcional) ============ -->
+<div id="login-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="login-title">
+  <div class="modal-box">
+    <div class="modal-head"><h3 id="login-title">Entrar no LuminaCut<span class="optional-tag">opcional</span></h3>
+      <button class="icon-btn" onclick="closeModal('login-modal')" aria-label="Fechar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="sub">Você edita e exporta sem conta. Entrar serve só para guardar seu nome neste aparelho por enquanto — nenhum dado sai daqui.</p>
+    <button class="social-btn" onclick="socialLogin('Google')">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h6c-.3 1.4-1 2.5-2.2 3.3v2.8h3.5c2.1-1.9 3.3-4.8 3.3-8.1z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.6l-3.5-2.8c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.6H2.1v2.9C3.9 20.5 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.7 14.1a7 7 0 0 1 0-4.2V7H2.1a11 11 0 0 0 0 10l3.6-2.9z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.3 1.7l3.2-3.2C17.5 2 15 1 12 1 7.7 1 3.9 3.5 2.1 7l3.6 2.9C6.6 7.4 9.1 5.4 12 5.4z"/></svg>
+      Continuar com Google</button>
+    <button class="social-btn" onclick="socialLogin('Facebook')">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1877F2"/><path fill="#fff" d="M16.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8V11H11v3h2.5v7z"/></svg>
+      Continuar com Facebook</button>
+    <div class="divider">ou com e-mail</div>
+    <label class="lab" for="login-name">Seu nome</label>
+    <input id="login-name" type="text" autocomplete="name" placeholder="Como quer ser chamado">
+    <label class="lab" for="login-email">E-mail</label>
+    <input id="login-email" type="email" autocomplete="email" placeholder="voce@exemplo.com">
+    <button class="btn-full" onclick="emailLogin()">Entrar com e-mail</button>
+    <button class="btn-full ghost" onclick="closeModal('login-modal')">Continuar sem conta</button>
+  </div>
+</div>
 
-<div id="settings-modal" class="modal hidden"><div class="modal-box">
- <div class="modal-head"><h3><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Controle Total do App</h3>
- <button class="icon-btn" onclick="closeModal('settings-modal')" aria-label="Fechar"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
- <div class="setting"><div><b>Aceleração por Hardware</b><span>Usar Vulkan / WebGPU</span></div><input type="checkbox" checked></div>
- <div class="setting"><div><b>Proxies Automáticos</b><span>Preview fluido para vídeos 4K</span></div><input type="checkbox" checked></div>
- <div class="setting"><div><b>Tema Dinâmico (Material You)</b><span>Seguir cores do Android puro</span></div><input type="checkbox" checked></div>
-</div></div>
+<!-- ============ EXPORTAR ============ -->
+<div id="export-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="export-title">
+  <div class="modal-box">
+    <div class="modal-head"><h3 id="export-title">Exportar vídeo</h3>
+      <button class="icon-btn" onclick="closeModal('export-modal')" aria-label="Fechar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="sub">Sem marca d’água. A exportação roda no seu navegador, no trecho cortado, com legenda e filtro aplicados.</p>
+    <label class="lab" for="export-res">Resolução</label>
+    <select id="export-res">
+      <option value="1080">1080p — qualidade alta</option>
+      <option value="720">720p — arquivo leve</option>
+      <option value="480">480p — rápido</option>
+    </select>
+    <button class="btn-full" onclick="exportVideo()">Exportar agora</button>
+    <button class="btn-full ghost" onclick="downloadSrt()">Baixar só a legenda (.srt)</button>
+  </div>
+</div>
 
-<div id="toast" class="hidden"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span id="toast-msg">Ação realizada</span></div>
+<div id="toast" class="hidden" role="status"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span id="toast-msg">Pronto</span></div>
 
 <script>
-var cloudSvg='<svg class="ic cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 1 1 .6-7.96A5.5 5.5 0 0 1 18.3 12 3.5 3.5 0 0 1 17.5 18z"/><path d="M9 15l2 2 4-4"/></svg>';
-var phoneSvg='<svg class="ic local" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>';
-var chevSvg='<svg class="ic local" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
-var projects=[
- {name:'Vlog_Patos_4K.lcut',duration:'02:14',ratio:'16:9',updated:'Há 12 min',cloud:true,grad:'linear-gradient(135deg,rgba(37,99,235,.4),rgba(30,27,75,.6))'},
- {name:'Reels_Lançamento_App',duration:'00:45',ratio:'9:16',updated:'Ontem',cloud:false,grad:'linear-gradient(135deg,rgba(147,51,234,.4),rgba(80,7,36,.6))'},
- {name:'Tutorial_Edição_Pro',duration:'08:30',ratio:'16:9',updated:'3 dias atrás',cloud:true,grad:'linear-gradient(135deg,rgba(5,150,105,.4),rgba(19,78,74,.6))'}
-];
-var homeLayout='grid',isPlaying=false,playTimer=null,currentTime=0;
-function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
-function renderProjects(){
- var c=document.getElementById('projects-container');c.className=homeLayout;
- document.getElementById('proj-count').textContent=projects.length+' locais';
- c.innerHTML=projects.map(function(p){
-  if(homeLayout==='grid')return '<button class="card" onclick="openProject(\''+p.name+'\')"><span class="thumb" style="background:'+p.grad+';display:flex"><span class="top"><span class="ratio">'+p.ratio+'</span>'+(p.cloud?cloudSvg:phoneSvg)+'</span><span class="dur">'+p.duration+'</span></span><span class="card-body" style="display:block"><span class="card-name" style="display:block">'+esc(p.name)+'</span><span class="card-meta" style="display:block">Editado '+p.updated+'</span></span></button>';
-  return '<button class="list-item" onclick="openProject(\''+p.name+'\')"><span style="display:flex;align-items:center;gap:12px"><span class="list-thumb" style="background:'+p.grad+'">'+p.ratio+'</span><span><span class="card-name" style="display:block">'+esc(p.name)+'</span><span class="card-meta" style="display:block">'+p.duration+' • Editado '+p.updated+'</span></span></span>'+chevSvg+'</button>';
- }).join('');
-}
-function setHomeLayout(mode){homeLayout=mode;
- document.getElementById('btn-layout-grid').className=mode==='grid'?'on':'';
- document.getElementById('btn-layout-list').className=mode==='list'?'on':'';
- renderProjects();}
-function switchView(view){
- ['home','editor','api'].forEach(function(v){
-  document.getElementById('view-'+v).classList.toggle('hidden',v!==view);
-  document.getElementById('nav-'+v).className=v===view?'on':'';
- });
- document.getElementById('header-subtitle').textContent={home:'Biblioteca & Estúdio',editor:'Timeline NLE Interativa',api:'Automação REST & CLI'}[view];
-}
-function openProject(name){document.getElementById('active-project-name').textContent=name;switchView('editor');selectTool('ai');}
-function createNewProject(){
- var name='Projeto_Novo_'+(projects.length+1)+'.lcut';
- projects.unshift({name:name,duration:'00:15',ratio:'9:16',updated:'Agora',cloud:false,grad:'linear-gradient(135deg,rgba(59,130,246,.4),rgba(22,78,99,.6))'});
- renderProjects();openProject(name);showToast('Novo projeto criado no Modo Livre!');
-}
-function setAspect(ratio){
- var canvas=document.getElementById('video-canvas');
- ['9-16','16-9','1-1'].forEach(function(r){document.getElementById('asp-'+r).className='';});
- if(ratio==='9:16'){canvas.style.aspectRatio='9/16';canvas.style.maxWidth='220px';document.getElementById('asp-9-16').className='on';}
- else if(ratio==='16:9'){canvas.style.aspectRatio='16/9';canvas.style.maxWidth='512px';document.getElementById('asp-16-9').className='on';}
- else{canvas.style.aspectRatio='1/1';canvas.style.maxWidth='300px';document.getElementById('asp-1-1').className='on';}
-}
-function togglePlay(){
- isPlaying=!isPlaying;
- document.getElementById('play-icon').innerHTML=isPlaying?'<path d="M8 5v14M16 5v14"/>':'<path d="M8 5v14l11-7z"/>';
- if(isPlaying){playTimer=setInterval(function(){
-   currentTime=(currentTime+0.1)%15;
-   document.getElementById('timecode-display').textContent='00:'+(currentTime<10?'0':'')+currentTime.toFixed(2);
-   document.getElementById('playhead').style.left=(80+(currentTime/15)*600)+'px';
- },100);}else clearInterval(playTimer);
-}
-function splitClip(){showToast('Clipe dividido com sucesso no timecode atual!');}
-function selectTool(tool){
- document.querySelectorAll('.tool-btn').forEach(function(b){b.classList.remove('on');});
- var btn=document.getElementById('tbtn-'+tool);if(btn)btn.classList.add('on');
- var title=document.getElementById('tool-panel-title'),body=document.getElementById('tool-panel-body');
- if(tool==='ai'){title.textContent='IA Studio';body.innerHTML=
-  '<button class="tool-card" onclick="showToast(\'Legendas automáticas geradas em PT-BR!\')"><b>Auto-Captions (Whisper)</b><span>Transcrição e animação palavra por palavra</span></button>'+
-  '<button class="tool-card" onclick="showToast(\'Fundo removido com Smart Cutout!\')"><b>Remover Fundo (IA)</b><span>Recorte sem tela verde (ML Kit)</span></button>'+
-  '<button class="tool-card" onclick="setAspect(\'9:16\');showToast(\'Enquadramento automático aplicado para 9:16!\')"><b>Auto-Reframe 9:16</b><span>Rastreamento facial inteligente</span></button>';}
- else if(tool==='effects'){title.textContent='Cor & LUTs';body.innerHTML=
-  '<p class="muted">Selecione um filtro cinematográfico:</p><div class="lut-grid">'+
-  '<button onclick="applyFilter(\'Padrão\',\'linear-gradient(135deg,#312e81,#0f172a,#1e3a8a)\')">Padrão</button>'+
-  '<button onclick="applyFilter(\'Cyberpunk\',\'linear-gradient(135deg,#701a75,#581c87,#164e63)\')">Cyberpunk</button>'+
-  '<button onclick="applyFilter(\'Golden Hour\',\'linear-gradient(135deg,#92400e,#7c2d12,#1c1917)\')">Golden</button>'+
-  '<button onclick="applyFilter(\'Noir P&B\',\'linear-gradient(135deg,#262626,#171717,#000)\')">Noir P&B</button></div>';}
- else if(tool==='captions'){title.textContent='Legendas & Texto';body.innerHTML=
-  '<label class="muted">Texto no Preview:</label><input type="text" oninput="document.getElementById(\'preview-caption\').textContent=this.value" value="Criando o próximo nível de edição...">';}
- else{title.textContent=tool==='audio'?'Áudio & Voz':'Edição de Clipe';
-  body.innerHTML='<div class="tool-card" style="color:#cbd5e1">Controles de velocidade (0.1x–100x), curva Bézier, volume e redução de ruído disponíveis no inspetor nativo.</div>';}
-}
-function applyFilter(name,grad){
- document.getElementById('video-bg-layer').style.background=grad;
- document.getElementById('preview-filter-badge').textContent='LUT: '+name;
- showToast('Filtro "'+name+'" aplicado!');
-}
-function openModal(id){document.getElementById(id).classList.remove('hidden');}
-function closeModal(id){document.getElementById(id).classList.add('hidden');}
-function toggleAccount(logged){
- document.getElementById('account-label').textContent=logged?'Sync Ativo':'Modo Livre';
- closeModal('account-modal');
- showToast(logged?'Conta conectada! Backup em nuvem ativado.':'Continuando no Modo Livre offline.');
-}
-function copyCode(id){
- var t=document.getElementById(id).textContent;
- if(navigator.clipboard)navigator.clipboard.writeText(t);
- showToast('Código copiado para a área de transferência!');
-}
-var toastTimer=null;
-function showToast(msg){
- var t=document.getElementById('toast');
- document.getElementById('toast-msg').textContent=msg;
- t.classList.remove('hidden');
- clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.add('hidden');},2800);
-}
-renderProjects();selectTool('ai');
-</script>
-<script>
-const V=document.getElementById('real-video'),FI=document.getElementById('file-input');
-let trim={start:0,end:0},caption={text:'Criando o próximo nível de edição...',color:'#ffffff',bg:'rgba(0,0,0,.65)',size:22,preset:'Pop'};
+"use strict";
+const $=id=>document.getElementById(id);
+const V=$('real-video'),AU=$('real-audio'),FI=$('file-input');
+let trim={start:0,end:0},aspect='9:16',sticker='',filterCss='',adjust={bri:100,con:100,sat:100},bgColor='#000000',speed=1,currentTool=null;
+let caption={text:'Criando o próximo nível de edição...',color:'#ffffff',bg:'rgba(0,0,0,.65)',size:22,preset:'Pop'};
 try{Object.assign(caption,JSON.parse(localStorage.getItem('luminacut-caption')||'{}'))}catch(e){}
-function saveLocal(){localStorage.setItem('luminacut-caption',JSON.stringify(caption));localStorage.setItem('luminacut-project',JSON.stringify({name:document.getElementById('active-project-name').textContent,trim,caption,updated:Date.now()}))}
-FI.addEventListener('change',()=>{const f=FI.files[0];if(!f)return;V.src=URL.createObjectURL(f);document.getElementById('active-project-name').textContent=f.name.replace(/\.[^.]+$/,'')+'.lcut';switchView('editor');V.onloadedmetadata=()=>{trim={start:0,end:V.duration};renderPanel();showToast('Vídeo importado: '+f.name)};saveLocal()});
-window.togglePlay=()=>{if(!V.src){FI.click();return} if(V.paused){if(V.currentTime<trim.start||V.currentTime>=trim.end)V.currentTime=trim.start;V.play()}else V.pause()};
-V.addEventListener('timeupdate',()=>{document.getElementById('timecode-display').textContent=fmt(V.currentTime);if(trim.end&&V.currentTime>=trim.end)V.pause()});
+let projects=[];
+try{projects=JSON.parse(localStorage.getItem('luminacut-projects')||'[]')}catch(e){}
+if(!projects.length)projects=[{name:'Vlog_Patos_4K',duration:'02:14',ratio:'9:16',updated:'Há 12 min',grad:'linear-gradient(160deg,#2563eb,#1e1b4b)'},{name:'Reels_Lançamento',duration:'00:45',ratio:'9:16',updated:'Ontem',grad:'linear-gradient(160deg,#9333ea,#500724)'},{name:'Tutorial_Edição',duration:'08:30',ratio:'16:9',updated:'3 dias atrás',grad:'linear-gradient(160deg,#059669,#134e4a)'}];
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
 function fmt(t){t=Math.max(0,t||0);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')+'.'+String(Math.floor((t%1)*100)).padStart(2,'0')}
-function applyCaption(){const c=document.getElementById('preview-caption');c.textContent=caption.text;c.style.color=caption.color;c.style.background=caption.bg;c.style.fontSize=caption.size+'px';c.style.padding='4px 10px';c.style.borderRadius=caption.preset==='Caixa'?'6px':'999px';c.style.textTransform=caption.preset==='Palavra-chave'?'uppercase':'none';saveLocal()}
-function renderPanel(){document.getElementById('tool-panel-title').textContent='Editar e legenda';document.getElementById('tool-panel-body').innerHTML=`<div class="controls">
-<button class="chip" onclick="document.getElementById('file-input').click()">Importar vídeo</button>
-<label>Início do corte (segundos)<input id="trim-start" type="number" min="0" step="0.1" value="${trim.start.toFixed(1)}"></label>
-<label>Fim do corte (segundos)<input id="trim-end" type="number" min="0" step="0.1" value="${(trim.end||0).toFixed(1)}"></label>
-<label>Legenda<textarea id="cap-text" rows="2">${caption.text}</textarea></label>
-<div class="row">${['Pop','Karaokê','Neon','Caixa','Limpo','Palavra-chave'].map(x=>`<button class="chip" onclick="setPreset('${x}')">${x}</button>`).join('')}</div>
-<label>Cor do texto<input id="cap-color" type="color" value="${caption.color}"></label>
-<label>Tamanho<input id="cap-size" type="range" min="14" max="40" value="${caption.size}"></label>
-<button class="chip" onclick="aiCaption()">Legenda por IA (voz do navegador)</button>
-<button class="chip" onclick="downloadSrt()">Baixar legenda .srt</button>
-<p class="muted">Projetos e legenda ficam salvos neste aparelho. Exportação sem marca d’água.</p></div>`;
-const upd=()=>{trim.start=+document.getElementById('trim-start').value||0;trim.end=+document.getElementById('trim-end').value||V.duration||0;caption.text=document.getElementById('cap-text').value;caption.color=document.getElementById('cap-color').value;caption.size=+document.getElementById('cap-size').value;applyCaption()};
-document.querySelectorAll('#tool-panel-body input,#tool-panel-body textarea').forEach(e=>e.addEventListener('input',upd));applyCaption()}
-window.setPreset=p=>{caption.preset=p;if(p==='Neon')caption.color='#22d3ee';if(p==='Karaokê')caption.color='#facc15';renderPanel()};
-window.selectTool=()=>renderPanel();
-window.aiCaption=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){showToast('IA de voz não disponível neste navegador; digite a legenda');return}const r=new SR();r.lang='pt-BR';r.interimResults=true;r.onresult=e=>{caption.text=[...e.results].map(x=>x[0].transcript).join(' ');renderPanel()};r.onerror=()=>showToast('Não consegui ouvir; confira permissão do microfone');showToast('Ouvindo… fale a legenda');r.start()};
-window.downloadSrt=()=>{const blob=new Blob([`1\n00:00:00,000 --> 00:00:05,000\n${caption.text}\n`],{type:'text/plain'});dl(URL.createObjectURL(blob),'luminacut-legenda.srt')};
+function saveLocal(){try{localStorage.setItem('luminacut-caption',JSON.stringify(caption));localStorage.setItem('luminacut-projects',JSON.stringify(projects));localStorage.setItem('luminacut-project',JSON.stringify({name:$('active-project-name').textContent,trim:trim,caption:caption,updated:Date.now()}))}catch(e){}}
+let toastTimer=null;
+function showToast(msg){const t=$('toast');$('toast-msg').textContent=msg;t.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),3200)}
+function openModal(id){$(id).classList.remove('hidden');const f=$(id).querySelector('button,input,select');if(f)f.focus()}
+function closeModal(id){$(id).classList.add('hidden')}
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.add('hidden')}));
+
+/* ---------- Ícones SVG ---------- */
+const ICONS={
+ scissors:'<circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.5L20 19M8 15.5L20 5"/>',
+ wand:'<path d="M6 21L17 10M15 4l.9 2.1L18 7l-2.1.9L15 10l-.9-2.1L12 7l2.1-.9zM20 11l.6 1.4L22 13l-1.4.6L20 15l-.6-1.4L18 13l1.4-.6z"/>',
+ sparkles:'<path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+ image:'<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5-4 4 3 3-2 6 4"/>',
+ camera:'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.5"/>',
+ enhance:'<path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2"/><circle cx="12" cy="12" r="3"/>',
+ cover:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 15l4-3 3 2 3-2 4 3"/><circle cx="10" cy="8" r="1.4"/>',
+ captions:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h4M13 12h4M7 16h7"/>',
+ cutAi:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 5v14" stroke-dasharray="3 3"/><path d="M10.5 9.5L8 12l2.5 2.5M13.5 9.5L16 12l-2.5 2.5"/>',
+ bgRemove:'<circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.2-3 3.8-4.5 7-4.5s5.8 1.5 7 4.5"/><path d="M4 4l16 16" opacity=".55"/>',
+ photoAi:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 8l.9 2.6L15.5 11.5l-2.6.9L12 15l-.9-2.6L8.5 11.5l2.6-.9z"/>',
+ space:'<path d="M4 4h16v16H4z" stroke-dasharray="4 3"/><path d="M12 8v8M8 12h8"/>',
+ speed:'<path d="M4 19a9 9 0 1 1 16 0"/><path d="M12 14l4.5-5.5"/><circle cx="12" cy="14" r="1.4"/>',
+ marketing:'<path d="M4 11v3l12 5V6L4 11z"/><path d="M16 9a4 4 0 0 1 0 7M7 14v5a1.5 1.5 0 0 0 3 0v-4"/>',
+ audio:'<path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>',
+ avatar:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5"/>',
+ media:'<rect x="3" y="5" width="13" height="14" rx="3"/><path d="M16 10l5-3v10l-5-3"/>',
+ grid:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+ text:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+ effects:'<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="15.5" cy="10" r="1" fill="currentColor"/><path d="M12 21c4 0 3-3 6-3"/>',
+ layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+ filters:'<path d="M4 5h16l-6 7v5l-4 2v-7z"/>',
+ sliders:'<path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/>',
+ sticker:'<path d="M6 3h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M15 3v5h5"/><path d="M12 17s-3-1.9-3-3.7c0-1 .8-1.8 1.7-1.8.5 0 1 .3 1.3.7.3-.4.8-.7 1.3-.7.9 0 1.7.8 1.7 1.8C15 15.1 12 17 12 17z"/>',
+ ratio:'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 8h2M3 16h2M19 8h2M19 16h2"/>',
+ bg:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 15l5-4 4 3 3-2 6 4"/>'
+};
+function icon(name,cls){return '<svg class="ic '+(cls||'')+'" viewBox="0 0 24 24" aria-hidden="true">'+ICONS[name]+'</svg>'}
+
+/* ---------- Grade de ferramentas da home (3 colunas) ---------- */
+const HOME_TOOLS=[
+ ['AutoCut','scissors','c1','edit'],['Retoque','wand','c2','adjust'],['Gerador IA','sparkles','c3','genmedia'],
+ ['Ferramentas foto','image','c4','filters'],['Capturar/gravar','camera','c5','capture'],['Aprimorar','enhance','c6','adjust'],
+ ['Capas','cover','c3','ratio'],['Legendas automáticas','captions','c1','captions'],['Cortador IA','cutAi','c2','edit'],
+ ['Remover fundo','bgRemove','c4','background'],['Editor fotos IA','photoAi','c3','filters'],['Espaço','space','c6','ratio'],
+ ['Velocidade','speed','c5','edit'],['Marketing','marketing','c1','captions'],['Áudio','audio','c4','audio'],
+ ['Avatar','avatar','c2','avatar'],['Gerar mídia','media','c3','genmedia'],['Todas','grid','c6','all']
+];
+$('tools-grid').innerHTML=HOME_TOOLS.map(t=>
+ '<button class="tool-tile" onclick="homeTool(\''+t[3]+'\',\''+esc(t[0])+'\')" aria-label="'+esc(t[0])+'"><span class="tic '+t[2]+'">'+icon(t[1])+'</span><span class="tname">'+esc(t[0])+'</span></button>').join('');
+function homeTool(tool,label){
+ if(tool==='capture'){showToast('Use a câmera do aparelho e depois importe em Novo vídeo');return}
+ if(tool==='all'){openEditor();selectTool('edit');showToast('Todas as ferramentas estão na barra inferior do editor');return}
+ openEditorTool(tool);
+}
+function openEditorTool(tool){openEditor();selectTool(tool)}
+
+/* ---------- Projetos / biblioteca ---------- */
+function projectRow(p){return '<button class="project-row" onclick="openProject(\''+esc(p.name)+'\')"><span class="project-thumb" style="background:'+p.grad+'">'+esc(p.ratio)+'</span><span><b>'+esc(p.name)+'</b><span>'+esc(p.duration)+' · Editado '+esc(p.updated)+'</span></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>'}
+function renderProjects(){
+ const html=projects.length?projects.map(projectRow).join(''):'<div class="empty-note">Nenhum projeto ainda.<br>Toque em <b>Novo vídeo</b> para começar.</div>';
+ $('projects-container').innerHTML=html;$('library-container').innerHTML=html;
+}
+function openProject(name){$('active-project-name').textContent=name;openEditor();if(!V.src)showToast('Importe o vídeo para continuar “'+name+'”');selectTool('edit')}
+function startFromModel(preset){caption.preset=preset;applyCaption();openEditor();selectTool('captions');showToast('Modelo “'+preset+'” aplicado — importe o vídeo para ver')}
+
+/* ---------- Navegação ---------- */
+function switchPane(pane,btn){
+ document.querySelectorAll('.section-pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+pane));
+ document.querySelectorAll('#bottom-nav button').forEach(b=>b.classList.toggle('on',b===btn));
+ window.scrollTo(0,0);
+}
+function openEditor(){$('view-editor').classList.remove('hidden');$('bottom-nav').classList.add('hidden');document.body.style.overflow='hidden'}
+function closeEditor(){V.pause();AU.pause();$('view-editor').classList.add('hidden');$('bottom-nav').classList.remove('hidden');document.body.style.overflow='';renderProjects()}
+
+/* ---------- Login opcional ---------- */
+function setUser(name){$('account-label').textContent=name;$('account-avatar').textContent=name.charAt(0).toUpperCase();$('me-name').textContent=name;$('me-desc').textContent='Nome guardado só neste aparelho. Suas edições continuam locais.';try{localStorage.setItem('luminacut-user',name)}catch(e){}}
+function socialLogin(provider){closeModal('login-modal');showToast(provider+' ainda não conectado — edição segue livre, sem conta')}
+function emailLogin(){const name=$('login-name').value.trim(),email=$('login-email').value.trim();
+ if(!name||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){showToast('Preencha nome e um e-mail válido, ou continue sem conta');return}
+ setUser(name);closeModal('login-modal');showToast('Olá, '+name+'! Nome salvo neste aparelho')}
+try{const u=localStorage.getItem('luminacut-user');if(u)setUser(u)}catch(e){}
+
+/* ---------- Importar vídeo / foto / áudio ---------- */
+FI.addEventListener('change',()=>{
+ const f=FI.files[0];if(!f)return;
+ V.src=URL.createObjectURL(f);
+ const name=f.name.replace(/\.[^.]+$/,'');
+ $('active-project-name').textContent=name;
+ $('empty-preview').classList.add('hidden');
+ openEditor();
+ V.onloadedmetadata=()=>{
+  trim={start:0,end:V.duration};
+  $('duration-display').textContent=fmt(V.duration);
+  projects.unshift({name:name,duration:fmt(V.duration).slice(0,5),ratio:aspect,updated:'Agora',grad:'linear-gradient(160deg,#334155,#0f172a)'});
+  projects=projects.slice(0,12);saveLocal();renderProjects();buildFilmstrip();syncTimelineWidth();updateTrimMarks();
+  if(currentTool)selectTool(currentTool);
+  showToast('Vídeo importado: '+f.name);
+ };
+});
+$('photo-input').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;
+ V.removeAttribute('src');V.load();
+ V.poster=URL.createObjectURL(f);
+ $('active-project-name').textContent=f.name.replace(/\.[^.]+$/,'');
+ $('empty-preview').classList.add('hidden');
+ openEditor();selectTool('filters');
+ showToast('Foto aberta — use Filtros e Ajustar. Para exportar, importe um vídeo');
+});
+$('audio-input').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;
+ AU.src=URL.createObjectURL(f);
+ $('audio-track').classList.remove('hidden');
+ $('audio-track-label').textContent=f.name;
+ syncTimelineWidth();showToast('Áudio adicionado: '+f.name);
+});
+
+/* ---------- Preview / transporte ---------- */
+function togglePlay(){
+ if(!V.src){FI.click();return}
+ if(V.paused){if(V.currentTime<trim.start||V.currentTime>=trim.end)V.currentTime=trim.start;V.playbackRate=speed;V.play();if(AU.src){AU.currentTime=Math.max(0,V.currentTime-trim.start);AU.play().catch(()=>{})}}
+ else{V.pause();AU.pause()}
+}
+V.addEventListener('play',()=>{$('play-icon').innerHTML='<path d="M8 5v14M16 5v14"/>'});
+V.addEventListener('pause',()=>{$('play-icon').innerHTML='<path d="M8 5v14l11-7z"/>'});
+let scrubbing=false;
+V.addEventListener('timeupdate',()=>{
+ $('timecode-display').textContent=fmt(V.currentTime);
+ if(trim.end&&V.currentTime>=trim.end){V.pause();AU.pause()}
+ if(!scrubbing&&V.duration){const sc=$('timeline-scroll');const max=sc.scrollWidth-sc.clientWidth;if(max>0)sc.scrollLeft=(V.currentTime/V.duration)*max}
+});
+$('timeline-scroll').addEventListener('scroll',()=>{
+ if(!V.duration||!V.paused)return;
+ const sc=$('timeline-scroll'),max=sc.scrollWidth-sc.clientWidth;if(max<=0)return;
+ scrubbing=true;V.currentTime=(sc.scrollLeft/max)*V.duration;
+ $('timecode-display').textContent=fmt(V.currentTime);
+ clearTimeout(sc._t);sc._t=setTimeout(()=>{scrubbing=false},120);
+});
+function buildFilmstrip(){
+ const strip=$('filmstrip');strip.innerHTML='';
+ const frames=14;
+ for(let i=0;i<frames;i++){const d=document.createElement('div');d.className='frame';d.style.background='linear-gradient(160deg,hsl('+(215+i*6)+',45%,'+(22+i)+'%),#111)';strip.appendChild(d)}
+ if(!V.src||!V.duration)return;
+ const clone=document.createElement('video');clone.muted=true;clone.playsInline=true;clone.src=V.src;
+ let i=0;
+ clone.onloadedmetadata=()=>{clone.currentTime=(i+0.5)/frames*clone.duration};
+ clone.onseeked=()=>{
+  try{const cv=document.createElement('canvas');cv.width=104;cv.height=128;const ctx=cv.getContext('2d');
+   const s=Math.max(cv.width/clone.videoWidth,cv.height/clone.videoHeight);
+   ctx.drawImage(clone,(cv.width-clone.videoWidth*s)/2,(cv.height-clone.videoHeight*s)/2,clone.videoWidth*s,clone.videoHeight*s);
+   if(strip.children[i])strip.children[i].style.backgroundImage='url('+cv.toDataURL('image/jpeg',.6)+')';
+  }catch(e){}
+  i++;if(i<frames)clone.currentTime=(i+0.5)/frames*clone.duration;else clone.removeAttribute('src');
+ };
+}
+function syncTimelineWidth(){
+ const w=Math.max(320,Math.round((V.duration||15)*28));
+ ['filmstrip','text-track','audio-track'].forEach(id=>{$(id).style.width=w+'px'});
+ $('filmstrip').style.display='flex';
+ document.querySelectorAll('#filmstrip .frame').forEach(f=>{f.style.flex='1'});
+}
+function updateTrimMarks(){$('trim-start-mark').textContent='Início '+trim.start.toFixed(1)+'s';$('trim-end-mark').textContent='Fim '+(trim.end||0).toFixed(1)+'s'}
+function applyCaption(){
+ const c=$('preview-caption');c.textContent=caption.text;c.style.color=caption.color;c.style.background=caption.bg;
+ c.style.fontSize=caption.size+'px';c.style.padding='5px 12px';
+ c.style.borderRadius=caption.preset==='Caixa'?'8px':'999px';
+ c.style.textTransform=caption.preset==='Palavra-chave'?'uppercase':'none';
+ $('text-track-label').textContent=caption.text||'Legenda';saveLocal();
+}
+function applyVisual(){
+ const parts=[];
+ if(filterCss)parts.push(filterCss);
+ parts.push('brightness('+adjust.bri+'%) contrast('+adjust.con+'%) saturate('+adjust.sat+'%)');
+ V.style.filter=parts.join(' ');
+ $('video-canvas').style.background=bgColor;
+}
+function setAspect(r){
+ aspect=r;const cv=$('video-canvas');
+ cv.style.aspectRatio=r.replace(':','/');
+ cv.style.maxWidth=r==='16:9'?'640px':(r==='1:1'?'440px':'400px');
+ showToast('Proporção '+r);
+}
+
+/* ---------- Barra inferior do editor ---------- */
+const EDITOR_TOOLS=[
+ ['edit','Editar','scissors'],['audio','Áudio','audio'],['text','Texto','text'],['effects','Efeitos','effects'],
+ ['layer','Camada','layers'],['captions','Legendas','captions'],['filters','Filtros','filters'],['adjust','Ajustar','sliders'],
+ ['stickers','Stickers','sticker'],['genmedia','Gerar mídia','sparkles'],['avatar','Avatar IA','avatar'],
+ ['ratio','Proporção','ratio'],['background','Fundo','bg']
+];
+$('editor-toolbar').innerHTML=EDITOR_TOOLS.map(t=>
+ '<button id="tbtn-'+t[0]+'" onclick="selectTool(\''+t[0]+'\')" aria-label="'+t[1]+'">'+icon(t[2])+'<span>'+t[1]+'</span></button>').join('');
+function closeSheet(){$('tool-sheet').classList.add('hidden');currentTool=null;document.querySelectorAll('#editor-toolbar button').forEach(b=>b.classList.remove('on'))}
+function selectTool(tool){
+ currentTool=tool;
+ document.querySelectorAll('#editor-toolbar button').forEach(b=>b.classList.toggle('on',b.id==='tbtn-'+tool));
+ $('tool-sheet').classList.remove('hidden');
+ const title=$('tool-panel-title'),body=$('tool-panel-body');
+ const dur=(V.duration||0);
+ if(tool==='edit'){title.textContent='Editar — corte e velocidade';body.innerHTML='<div class="controls">'+
+  '<button class="sheet-chip" onclick="document.getElementById(\'file-input\').click()">Importar outro vídeo</button>'+
+  '<label>Início do corte (segundos)<input id="trim-start" type="number" min="0" step="0.1" value="'+trim.start.toFixed(1)+'"></label>'+
+  '<label>Fim do corte (segundos)<input id="trim-end" type="number" min="0" step="0.1" value="'+(trim.end||dur).toFixed(1)+'"></label>'+
+  '<div class="row"><button class="sheet-chip" onclick="markTrim(\'start\')">Marcar início aqui</button><button class="sheet-chip" onclick="markTrim(\'end\')">Marcar fim aqui</button><button class="sheet-chip" onclick="splitClip()">Dividir no ponto atual</button></div>'+
+  '<label>Velocidade <span id="speed-val">'+speed.toFixed(2).replace(/0$/,'')+'x</span><input id="speed-range" type="range" min="0.25" max="2" step="0.25" value="'+speed+'"></label>'+
+  '<p class="sheet-note">Arraste a linha do tempo com o vídeo pausado para navegar quadro a quadro. A exportação usa só o trecho entre início e fim.</p></div>';
+  $('trim-start').addEventListener('input',e=>{trim.start=Math.max(0,+e.target.value||0);updateTrimMarks();saveLocal()});
+  $('trim-end').addEventListener('input',e=>{trim.end=Math.max(trim.start,+e.target.value||dur);updateTrimMarks();saveLocal()});
+  $('speed-range').addEventListener('input',e=>{speed=+e.target.value;V.playbackRate=speed;$('speed-val').textContent=speed+'x'});
+ }
+ else if(tool==='audio'){title.textContent='Áudio';body.innerHTML='<div class="controls">'+
+  '<button class="sheet-chip" onclick="document.getElementById(\'audio-input\').click()">Adicionar áudio do aparelho</button>'+
+  '<label>Volume da trilha<input id="audio-vol" type="range" min="0" max="1" step="0.05" value="'+AU.volume+'"></label>'+
+  '<label>Volume do vídeo<input id="video-vol" type="range" min="0" max="1" step="0.05" value="'+V.volume+'"></label>'+
+  '<p class="sheet-note">'+(AU.src?'Trilha adicionada e sincronizada com o play.':'Nenhuma trilha ainda. O áudio original do vídeo vai junto na exportação.')+'</p></div>';
+  $('audio-vol').addEventListener('input',e=>{AU.volume=+e.target.value});
+  $('video-vol').addEventListener('input',e=>{V.volume=+e.target.value});
+ }
+ else if(tool==='text'||tool==='captions'){title.textContent=tool==='text'?'Texto':'Legendas automáticas';body.innerHTML='<div class="controls">'+
+  '<label>Texto na tela<textarea id="cap-text" rows="2">'+esc(caption.text)+'</textarea></label>'+
+  '<div class="row">'+['Pop','Karaokê','Neon','Caixa','Limpo','Palavra-chave'].map(x=>'<button class="sheet-chip'+(caption.preset===x?' on':'')+'" onclick="setPreset(\''+x+'\')">'+x+'</button>').join('')+'</div>'+
+  '<label>Cor do texto<input id="cap-color" type="color" value="'+caption.color+'"></label>'+
+  '<label>Tamanho<input id="cap-size" type="range" min="14" max="40" value="'+caption.size+'"></label>'+
+  (tool==='captions'?'<button class="sheet-chip" onclick="aiCaption()">Legenda por IA (sua voz, no navegador)</button><button class="sheet-chip" onclick="downloadSrt()">Baixar legenda .srt</button>':'')+
+  '</div>';
+  $('cap-text').addEventListener('input',e=>{caption.text=e.target.value;applyCaption()});
+  $('cap-color').addEventListener('input',e=>{caption.color=e.target.value;applyCaption()});
+  $('cap-size').addEventListener('input',e=>{caption.size=+e.target.value;applyCaption()});
+ }
+ else if(tool==='effects'||tool==='filters'){title.textContent=tool==='effects'?'Efeitos':'Filtros';body.innerHTML='<div class="controls"><div class="row">'+
+  [['Original',''],['Vívido','saturate(1.5) contrast(1.1)'],['Cinema','contrast(1.15) saturate(.85) sepia(.25)'],['Noir','grayscale(1) contrast(1.2)'],['Quente','sepia(.45) saturate(1.2)'],['Frio','hue-rotate(18deg) saturate(1.1)'],['Suave','brightness(1.08) contrast(.92) saturate(1.05)']]
+  .map(f=>'<button class="sheet-chip'+(filterCss===f[1]?' on':'')+'" onclick="applyFilter(\''+f[1]+'\')">'+f[0]+'</button>').join('')+
+  '</div><p class="sheet-note">O filtro entra na prévia e na exportação.</p></div>';
+ }
+ else if(tool==='adjust'){title.textContent='Ajustar';body.innerHTML='<div class="controls">'+
+  '<label>Brilho<input id="adj-bri" type="range" min="50" max="150" value="'+adjust.bri+'"></label>'+
+  '<label>Contraste<input id="adj-con" type="range" min="50" max="150" value="'+adjust.con+'"></label>'+
+  '<label>Saturação<input id="adj-sat" type="range" min="0" max="200" value="'+adjust.sat+'"></label>'+
+  '<button class="sheet-chip" onclick="resetAdjust()">Voltar ao padrão</button></div>';
+  $('adj-bri').addEventListener('input',e=>{adjust.bri=+e.target.value;applyVisual()});
+  $('adj-con').addEventListener('input',e=>{adjust.con=+e.target.value;applyVisual()});
+  $('adj-sat').addEventListener('input',e=>{adjust.sat=+e.target.value;applyVisual()});
+ }
+ else if(tool==='layer'){title.textContent='Camada';body.innerHTML='<div class="controls">'+
+  '<p class="sheet-note">Camadas atuais: vídeo, legenda'+(sticker?', sticker':'')+(AU.src?', trilha de áudio':'')+'.</p>'+
+  '<div class="row"><button class="sheet-chip" onclick="selectTool(\'text\')">Editar legenda</button><button class="sheet-chip" onclick="selectTool(\'stickers\')">Editar sticker</button><button class="sheet-chip" onclick="clearOverlay()">Limpar sobreposições</button></div></div>';
+ }
+ else if(tool==='stickers'){title.textContent='Stickers';body.innerHTML='<div class="controls"><div class="row sticker-row">'+
+  ['⭐','🔥','❤️','👍','🎉','😂','📌','✅'].map(s=>'<button onclick="setSticker(\''+s+'\')" aria-label="Sticker '+s+'">'+s+'</button>').join('')+
+  '</div><button class="sheet-chip" onclick="setSticker(\'\')">Remover sticker</button></div>';
+ }
+ else if(tool==='ratio'){title.textContent='Proporção';body.innerHTML='<div class="controls"><div class="row">'+
+  ['9:16','16:9','1:1','4:5'].map(r=>'<button class="sheet-chip'+(aspect===r?' on':'')+'" onclick="setAspect(\''+r+'\');selectTool(\'ratio\')">'+r+(r==='9:16'?' vertical':r==='16:9'?' horizontal':'')+'</button>').join('')+
+  '</div><p class="sheet-note">A proporção vale para a prévia e para o arquivo exportado.</p></div>';
+ }
+ else if(tool==='background'){title.textContent='Fundo';body.innerHTML='<div class="controls">'+
+  '<label>Cor de fundo (preenche as bordas)<input id="bg-color" type="color" value="'+bgColor+'"></label>'+
+  '<p class="sheet-note">Remoção de fundo por IA está em preparação — sem tela verde falsa. A cor escolhida entra na exportação.</p></div>';
+  $('bg-color').addEventListener('input',e=>{bgColor=e.target.value;applyVisual()});
+ }
+ else if(tool==='genmedia'||tool==='avatar'){title.textContent=tool==='genmedia'?'Gerar mídia':'Avatar IA';body.innerHTML='<div class="controls">'+
+  '<p class="sheet-note">Recurso em preparação. Nada é gerado nem enviado para servidor nesta versão. Enquanto isso, o que já funciona de verdade: importar, cortar, legenda por voz, filtros, ajustes e exportar sem marca d’água.</p>'+
+  '<button class="sheet-chip" onclick="selectTool(\'captions\')">Usar legendas automáticas</button></div>';
+ }
+}
+function markTrim(which){if(!V.src){showToast('Importe um vídeo primeiro');return}
+ if(which==='start')trim.start=V.currentTime;else trim.end=V.currentTime;
+ if(trim.end<trim.start){const t=trim.start;trim.start=trim.end;trim.end=t}
+ updateTrimMarks();saveLocal();selectTool('edit');showToast(which==='start'?'Início marcado em '+fmt(trim.start):'Fim marcado em '+fmt(trim.end))}
+function splitClip(){if(!V.src){showToast('Importe um vídeo primeiro');return}trim.end=V.currentTime;updateTrimMarks();saveLocal();showToast('Corte marcado em '+fmt(V.currentTime)+' — exportação usa até aqui')}
+function setPreset(p){caption.preset=p;if(p==='Neon')caption.color='#22d3ee';if(p==='Karaokê')caption.color='#facc15';if(p==='Limpo'){caption.color='#ffffff';caption.bg='rgba(0,0,0,.35)'}applyCaption();selectTool(currentTool||'captions')}
+function applyFilter(css){filterCss=css;applyVisual();selectTool(currentTool||'filters');showToast(css?'Filtro aplicado':'Filtro removido')}
+function resetAdjust(){adjust={bri:100,con:100,sat:100};applyVisual();selectTool('adjust')}
+function setSticker(s){sticker=s;$('preview-sticker').textContent=s;showToast(s?'Sticker adicionado':'Sticker removido')}
+function clearOverlay(){sticker='';$('preview-sticker').textContent='';caption.text='';applyCaption();selectTool('layer')}
+
+/* ---------- Legenda por IA (voz do navegador) + SRT ---------- */
+function aiCaption(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){showToast('IA de voz não disponível neste navegador; digite a legenda');return}
+ const r=new SR();r.lang='pt-BR';r.interimResults=true;
+ r.onresult=e=>{caption.text=[...e.results].map(x=>x[0].transcript).join(' ');applyCaption();const t=$('cap-text');if(t)t.value=caption.text};
+ r.onerror=()=>showToast('Não consegui ouvir; confira a permissão do microfone');
+ showToast('Ouvindo… fale a legenda');r.start();
+}
 function dl(url,name){const a=document.createElement('a');a.href=url;a.download=name;a.click()}
-window.exportVideo=async()=>{if(!V.src){showToast('Importe um vídeo primeiro');closeModal('export-modal');FI.click();return}
-const res=+document.getElementById('export-res').value,asp=document.querySelector('.asp button.on')?.textContent||'16:9';
-let w=res,h=Math.round(res*9/16);if(asp==='9:16'){w=Math.round(res*9/16);h=res}if(asp==='1:1'){w=h=res}
-const cv=document.createElement('canvas');cv.width=w;cv.height=h;const ctx=cv.getContext('2d');
-const stream=cv.captureStream(30);try{const vs=V.captureStream?V.captureStream():V.mozCaptureStream();vs.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){}
-const mime=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
-if(!mime){showToast('Exportação não suportada neste navegador');return}
-const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000}),chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
-rec.onstop=()=>{const ext=mime.includes('mp4')?'mp4':'webm';dl(URL.createObjectURL(new Blob(chunks,{type:mime})),'luminacut-export.'+ext);showToast('Exportado sem marca d’água ('+ext.toUpperCase()+')')};
-closeModal('export-modal');showToast('Exportando… não feche a aba');V.currentTime=trim.start;await V.play();rec.start();
-(function draw(){ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.drawImage(V,0,0,w,h);ctx.font=`700 ${Math.round(caption.size*w/512)}px system-ui`;ctx.textAlign='center';const tw=ctx.measureText(caption.text).width;ctx.fillStyle=caption.bg;ctx.fillRect((w-tw)/2-12,h-70,tw+24,44);ctx.fillStyle=caption.color;ctx.fillText(caption.text,w/2,h-40);if(!V.paused&&V.currentTime<trim.end)requestAnimationFrame(draw);else{rec.stop();V.pause()}})()};
-renderPanel();applyCaption();
-</script></body></html>
+function downloadSrt(){
+ const end=trim.end||5;const s=t=>{const h=String(Math.floor(t/3600)).padStart(2,'0'),m=String(Math.floor(t%3600/60)).padStart(2,'0'),s2=String(Math.floor(t%60)).padStart(2,'0'),ms=String(Math.floor((t%1)*1000)).padStart(3,'0');return h+':'+m+':'+s2+','+ms};
+ dl(URL.createObjectURL(new Blob(['1\n'+s(trim.start)+' --> '+s(end)+'\n'+caption.text+'\n'],{type:'text/plain'})),'luminacut-legenda.srt');
+ showToast('Legenda .srt baixada');
+}
+
+/* ---------- Exportar (real, no navegador) ---------- */
+async function exportVideo(){
+ if(!V.src){closeModal('export-modal');showToast('Importe um vídeo primeiro');FI.click();return}
+ const res=+$('export-res').value;
+ const parts=aspect.split(':').map(Number);
+ let w,h;
+ if(parts[0]>=parts[1]){w=res;h=Math.round(res*parts[1]/parts[0])}else{h=res;w=Math.round(res*parts[0]/parts[1])}
+ w-=w%2;h-=h%2;
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;const ctx=cv.getContext('2d');
+ const stream=cv.captureStream(30);
+ try{const vs=V.captureStream?V.captureStream():V.mozCaptureStream();vs.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){}
+ if(AU.src){try{const as=AU.captureStream?AU.captureStream():AU.mozCaptureStream();as.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){}}
+ const mime=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+ if(!mime){showToast('Exportação não suportada neste navegador');return}
+ const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000}),chunks=[];
+ rec.ondataavailable=e=>chunks.push(e.data);
+ rec.onstop=()=>{const ext=mime.includes('mp4')?'mp4':'webm';dl(URL.createObjectURL(new Blob(chunks,{type:mime})),'luminacut-export.'+ext);showToast('Exportado sem marca d’água ('+ext.toUpperCase()+')')};
+ closeModal('export-modal');showToast('Exportando… não feche a aba');
+ V.currentTime=trim.start;V.playbackRate=speed;
+ if(AU.src){AU.currentTime=0;AU.play().catch(()=>{})}
+ await V.play();rec.start();
+ (function draw(){
+  ctx.fillStyle=bgColor;ctx.fillRect(0,0,w,h);
+  const s=Math.min(w/V.videoWidth,h/V.videoHeight),dw=V.videoWidth*s,dh=V.videoHeight*s;
+  try{ctx.filter=V.style.filter||'none'}catch(e){}
+  ctx.drawImage(V,(w-dw)/2,(h-dh)/2,dw,dh);
+  try{ctx.filter='none'}catch(e){}
+  if(sticker){ctx.font=Math.round(h*0.07)+'px system-ui';ctx.textAlign='right';ctx.fillText(sticker,w-24,h*0.14)}
+  if(caption.text){
+   const fs=Math.round(caption.size*h/640)+10;
+   ctx.font='800 '+fs+'px system-ui';ctx.textAlign='center';
+   const label=caption.preset==='Palavra-chave'?caption.text.toUpperCase():caption.text;
+   const tw=Math.min(ctx.measureText(label).width,w-48);
+   ctx.fillStyle=caption.bg;ctx.beginPath();ctx.roundRect((w-tw)/2-14,h-fs*2.6,tw+28,fs*1.7,12);ctx.fill();
+   ctx.fillStyle=caption.color;ctx.fillText(label,w/2,h-fs*1.45,w-48);
+  }
+  if(!V.paused&&V.currentTime<(trim.end||V.duration))requestAnimationFrame(draw);
+  else{rec.stop();V.pause();AU.pause()}
+ })();
+}
+
+/* ---------- Início ---------- */
+buildFilmstrip();syncTimelineWidth();updateTrimMarks();applyCaption();applyVisual();renderProjects();
+</script>
+</body>
+</html>
