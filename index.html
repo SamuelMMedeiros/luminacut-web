@@ -284,13 +284,14 @@ body.kap-on #kap-panel{display:block} #kap-panel input,#kap-panel select{backgro
     <button class="add-btn" onclick="selectTool('text')"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Adicionar texto</button>
   </div>
 
-  <div class="timeline-wrap">
+  <div class="timeline-wrap" id="timeline-wrap"><div class="tl-head"><b>Timeline</b><span id="tl-time">00:00</span><button onclick="tlZoom(-1)" aria-label="Diminuir zoom da timeline">−</button><input id="tl-zoom" type="range" min="10" max="80" value="28" aria-label="Zoom da timeline"><button onclick="tlZoom(1)" aria-label="Aumentar zoom da timeline">+</button></div><div class="tl-ruler" id="tl-ruler"></div>
     <div class="playhead" aria-hidden="true"></div>
     <div class="timeline-scroll" id="timeline-scroll" tabindex="0" aria-label="Linha do tempo — arraste para navegar pelo vídeo">
       <div class="timeline-inner" id="timeline-inner">
         <div class="filmstrip" id="filmstrip" aria-hidden="true"></div>
         <div class="track-bar text-track" id="text-track"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span id="text-track-label">Legenda</span></div>
-        <div class="track-bar audio-track hidden" id="audio-track"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg><span id="audio-track-label">Áudio</span></div>
+        <div class="track-bar caption-track" id="caption-track"><span>CC Legenda</span></div>
+        <div class="track-bar audio-track" id="audio-track"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg><span id="audio-track-label">Áudio</span></div>
         <div class="trim-marks"><span id="trim-start-mark">Início 0.0s</span><span id="trim-end-mark">Fim 0.0s</span></div>
       </div>
     </div>
@@ -1143,5 +1144,18 @@ window.LuminaElements={stores,add,render};
  #plus-btn{top:auto!important;bottom:84px!important;right:76px}
  .stage{padding:12px 90px!important}
 }
-</style></body>
+</style><style>
+/* Timeline sempre visível mobile */
+.timeline-wrap{flex:none!important;position:relative;z-index:45;background:#0a0a0a;border-top:1px solid #333;padding:6px 0 8px;min-height:168px}
+.tl-head{display:flex;align-items:center;gap:8px;padding:0 12px 6px;font-size:12px}.tl-head b{font-size:13px}.tl-head span{font-family:ui-monospace,monospace;color:#a3a3a3}.tl-head button{width:36px;height:36px;min-height:36px;border-radius:50%;background:#262626;color:#fff;font-size:18px}.tl-head input{flex:1;accent-color:#fff}
+.tl-ruler{height:16px;margin:0 0 4px;background:repeating-linear-gradient(90deg,#525252 0 1px,transparent 1px 52px);opacity:.7}
+.track-bar.caption-track{background:#172554;color:#bfdbfe;border:1px solid #1d4ed8}
+#kap-panel,#pro-panel,#plus-panel{bottom:calc(168px + 120px)!important;max-height:32vh!important}
+.tool-sheet{max-height:24vh!important}
+@media(min-width:900px){#kap-panel,#pro-panel,#plus-panel{bottom:0!important;max-height:100vh!important}}
+</style><script>
+window.tlZoom=function(d){const z=document.getElementById('tl-zoom');z.value=Math.max(10,Math.min(80,+z.value+d*6));z.dispatchEvent(new Event('input'))};
+document.getElementById('tl-zoom').addEventListener('input',e=>{const px=+e.target.value,V=document.getElementById('real-video'),w=Math.max(320,Math.round((V.duration||15)*px));['filmstrip','text-track','audio-track','caption-track'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.width=w+'px'});document.querySelectorAll('#filmstrip .frame').forEach(f=>f.style.flex='1')});
+setInterval(()=>{const V=document.getElementById('real-video'),t=document.getElementById('tl-time');if(t)t.textContent=new Date((V.currentTime||0)*1000).toISOString().substr(14,5)},250);
+</script></body>
 </html>
