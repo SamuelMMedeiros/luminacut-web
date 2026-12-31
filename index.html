@@ -984,16 +984,16 @@ progress{width:100%;height:18px}
 let kfs=[];try{kfs=JSON.parse(localStorage.getItem('luminacut-kfs')||'[]')}catch(e){}
 const toast=m=>window.showToast?showToast(m):alert(m),esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 function saveK(){localStorage.setItem('luminacut-kfs',JSON.stringify(kfs))}
-function state(){return{app:'LuminaCut',version:2,name:$('active-project-name')?.textContent||'Projeto',caption:window.caption,fx:window.fx,adjust:window.adjust,aspect:window.aspect,bgColor:window.bgColor,segs:window.LuminaPro?.segs||[],clips:(window.LuminaPro?.clips||[]).map(({url,...c})=>c),keyframes:kfs,exportedAt:new Date().toISOString()}}
+function state(){return{app:'LuminaCut',version:2,name:$('active-project-name')?.textContent||'Projeto',caption:window.caption,fx:window.fx,adjust:window.adjust,aspect:window.aspect,bgColor:window.bgColor,segs:window.LuminaPro?.segs||[],clips:(window.LuminaPro?.clips||[]).map(({url,...c})=>c),keyframes:kfs,elements:window.LuminaElements?.stores||{},exportedAt:new Date().toISOString()}}
 function applyState(p){if(p.caption)Object.assign(caption,p.caption);if(p.fx)Object.assign(fx,p.fx);if(p.adjust)Object.assign(adjust,p.adjust);if(p.aspect&&window.setAspect)setAspect(p.aspect);if(p.bgColor)window.bgColor=p.bgColor;kfs=p.keyframes||[];saveK();
  if(Array.isArray(p.segs)&&window.LuminaPro){LuminaPro.segs.splice(0,LuminaPro.segs.length,...p.segs);localStorage.setItem('luminacut-segs',JSON.stringify(p.segs))}
  if(window.applyCaption)applyCaption();if(window.applyVisual)applyVisual();toast('Projeto compartilhado aplicado — mídia continua neste aparelho')}
 try{if(location.hash.startsWith('#projeto='))applyState(JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(9))))))}catch(e){}
 function show(tab){panel.classList.add('on');let h='<div class="plus-row"><b>LuminaCut Avançado</b>'+[['asr','Transcrição arquivo'],['lib','Biblioteca'],['share','Colaborar'],['kf','Keyframes'],['fast','Export rápido']].map(x=>'<button data-t="'+x[0]+'">'+x[1]+'</button>').join('')+'<button id="plus-close">Fechar</button></div>';
- if(tab==='asr')h+='<h3>Transcrever o arquivo de vídeo</h3><p>Modelo leve Whisper Tiny multilíngue, baixado só ao tocar (cache do navegador nas próximas vezes). Processa localmente; primeira vez pode demorar e usar dados. Áudio não é enviado por nós.</p><div class="plus-row"><label>Idioma <select id="asr-lang"><option value="portuguese">Português</option><option value="english">English</option><option value="spanish">Español</option></select></label><button id="asr-go">Baixar modelo e transcrever</button><button id="asr-clear">Limpar cache do modelo</button></div><progress id="asr-prog" max="100" value="0"></progress><p id="asr-status">Pronto.</p>';
+ if(tab==='asr')h+='<h3>Transcrever o arquivo de vídeo</h3><p>Modelo leve Whisper Tiny multilíngue, baixado só ao tocar (cache do navegador nas próximas vezes). Processa localmente; primeira vez pode demorar e usar dados. Áudio não é enviado por nós.</p><div class="plus-row"><label>Modelo <select id="asr-model"><option value="Xenova/whisper-tiny">Leve (rápido)</option><option value="Xenova/whisper-base">Preciso (pesado, opcional)</option><option value="Xenova/whisper-small">Máximo (muito pesado)</option></select></label><label>Idioma <select id="asr-lang"><option value="portuguese">Português</option><option value="english">English</option><option value="spanish">Español</option></select></label><button id="asr-go">Baixar modelo e transcrever</button><button id="asr-clear">Limpar cache do modelo</button></div><progress id="asr-prog" max="100" value="0"></progress><p id="asr-status">Pronto.</p>';
  if(tab==='lib'){const cats=['Shorts','Karaokê','Tutorial','Aula','Loja','Cinema','Notícia','Games','Música','Esporte','Beleza','Comida'];const cols=['#facc15','#22d3ee','#fff','#fda4af','#a7f3d0','#fde68a'];
-  h+='<h3>Biblioteca própria · 48 templates</h3><div class="plus-row"><input id="lib-q" placeholder="Buscar template" aria-label="Buscar template"></div><div class="plus-grid" id="lib-grid">'
-  +Array.from({length:48},(_,i)=>{const c=cats[i%12],r=['9:16','16:9','1:1','4:5'][i%4];return '<button class="plus-item" data-lib="'+i+'" data-name="'+c+' '+(Math.floor(i/12)+1)+'"><b>'+c+' '+(Math.floor(i/12)+1)+'</b>'+r+' · legenda personalizável</button>'}).join('')+'</div><p>Templates originais gerados no app: proporção, cor, fundo e preset aplicam no player.</p>';panel._cols=cols}
+  h+='<h3>Biblioteca própria · 120 templates</h3><div class="plus-row"><input id="lib-q" placeholder="Buscar template" aria-label="Buscar template"></div><div class="plus-grid" id="lib-grid">'
+  +Array.from({length:120},(_,i)=>{const c=cats[i%12],r=['9:16','16:9','1:1','4:5'][i%4];return '<button class="plus-item" data-lib="'+i+'" data-name="'+c+' '+(Math.floor(i/12)+1)+'"><b>'+c+' '+(Math.floor(i/12)+1)+'</b>'+r+' · legenda personalizável</button>'}).join('')+'</div><p>Templates originais gerados no app: proporção, cor, fundo e preset aplicam no player.</p>';panel._cols=cols}
  if(tab==='share')h+='<h3>Colaboração local</h3><p>Compartilhe arquivo .lcut.json ou link com edição/legendas/keyframes. Por privacidade, o vídeo não vai no link; quem receber importa a própria mídia.</p><div class="plus-row"><button id="sh-file">Baixar/compartilhar projeto</button><button id="sh-link">Copiar link do projeto</button><button id="sh-import">Importar projeto</button></div><textarea id="sh-note" rows="3" style="width:100%" placeholder="Nota para colaborador (vai no arquivo)"></textarea>';
  if(tab==='kf')h+='<h3>Keyframes completos</h3><p>Posição X/Y, escala e opacidade interpolam entre pontos no player.</p><div class="plus-row"><label>X % <input id="kf-x" type="number" value="0"></label><label>Y % <input id="kf-y" type="number" value="0"></label><label>Escala % <input id="kf-s" type="number" value="100"></label><label>Opacidade % <input id="kf-o" type="number" value="100"></label><label>Easing <select id="kf-e"><option>linear</option><option>ease-in</option><option>ease-out</option><option>ease-in-out</option></select></label><button id="kf-add">Adicionar no playhead</button><button id="kf-clear">Limpar</button></div>'
   +kfs.map((k,i)=>'<div class="plus-row"><button data-kf="'+i+'">'+k.t.toFixed(1)+'s · X'+k.x+' Y'+k.y+' · '+k.scale+'% · op '+k.opacity+'%</button><button data-kfdel="'+i+'">Excluir</button></div>').join('');
@@ -1016,7 +1016,7 @@ async function transcribe(){const st=$('asr-status'),pr=$('asr-prog');if(!V.src)
  try{st.textContent='Baixando biblioteca/modelo leve (cache depois)…';pr.value=10;
   const mod=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
   mod.env.allowLocalModels=false;mod.env.useBrowserCache=true;
-  const pipe=await mod.pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{dtype:'q8',progress_callback:x=>{if(x.progress)pr.value=Math.round(x.progress);st.textContent='Modelo: '+(x.file||x.status||'carregando')}});
+  const pipe=await mod.pipeline('automatic-speech-recognition',($('asr-model')?.value||'Xenova/whisper-tiny'),{dtype:'q8',progress_callback:x=>{if(x.progress)pr.value=Math.round(x.progress);st.textContent='Modelo: '+(x.file||x.status||'carregando')}});
   st.textContent='Extraindo áudio do arquivo…';pr.value=70;
   const buf=await(await fetch(V.src)).arrayBuffer(),ac=new(window.AudioContext||window.webkitAudioContext)({sampleRate:16000}),ab=await ac.decodeAudioData(buf);
   const ch=ab.getChannelData(0);let audio=ch;
@@ -1128,5 +1128,20 @@ window.exportPhoto=function(){const img=$('photo-img');if(!img.src){if(window.sh
 window.LuminaElements={stores,add,render};
 })();
 </script>
-</body>
+<style>
+/* Layout mobile-first: player limpo, nada lateral espremido */
+#kap-rail,#pro-rail{left:0!important;right:0!important;top:auto!important;bottom:74px!important;width:auto!important;height:46px;flex-direction:row!important;overflow-x:auto;overflow-y:hidden;padding:4px 8px!important;background:rgba(10,10,10,.96)!important}
+#kap-rail button,#pro-rail button{flex:1 0 auto;min-height:38px!important;padding:6px 12px!important;font-size:12px!important;white-space:nowrap}
+#kap-panel,#pro-panel,#plus-panel{left:0!important;right:0!important;bottom:120px!important;width:100%;max-height:44vh!important;border-radius:18px 18px 0 0;box-shadow:0 -12px 32px rgba(0,0,0,.5)}
+#plus-btn{left:auto!important;right:10px;bottom:auto!important;top:64px;padding:9px 13px!important;font-size:13px}
+.stage{padding:4px 8px!important}#video-canvas{max-width:min(520px,100%)}
+.tool-sheet{max-height:36vh}
+@media(min-width:900px){
+ #kap-rail{left:0!important;right:auto!important;top:52px!important;bottom:0!important;width:64px!important;height:auto;flex-direction:column!important}
+ #pro-rail{left:auto!important;right:0!important;top:52px!important;bottom:0!important;width:64px!important;height:auto;flex-direction:column!important}
+ #kap-panel,#pro-panel,#plus-panel{left:auto!important;right:0!important;bottom:0!important;width:380px;max-height:100vh!important;height:100%;border-radius:0}
+ #plus-btn{top:auto!important;bottom:84px!important;right:76px}
+ .stage{padding:12px 90px!important}
+}
+</style></body>
 </html>
