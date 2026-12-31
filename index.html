@@ -1157,5 +1157,14 @@ window.LuminaElements={stores,add,render};
 window.tlZoom=function(d){const z=document.getElementById('tl-zoom');z.value=Math.max(10,Math.min(80,+z.value+d*6));z.dispatchEvent(new Event('input'))};
 document.getElementById('tl-zoom').addEventListener('input',e=>{const px=+e.target.value,V=document.getElementById('real-video'),w=Math.max(320,Math.round((V.duration||15)*px));['filmstrip','text-track','audio-track','caption-track'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.width=w+'px'});document.querySelectorAll('#filmstrip .frame').forEach(f=>f.style.flex='1')});
 setInterval(()=>{const V=document.getElementById('real-video'),t=document.getElementById('tl-time');if(t)t.textContent=new Date((V.currentTime||0)*1000).toISOString().substr(14,5)},250);
-</script></body>
+</script><style>
+/* Timeline fixa, painel nunca cobre */
+#view-editor{display:flex;flex-direction:column}
+.stage{flex:1 1 auto;min-height:180px}
+.timeline-wrap{flex:0 0 auto!important;order:5;z-index:46}
+.transport{order:3}.add-row{order:4}.editor-toolbar{order:7}.tool-sheet{order:6}
+#kap-panel,#pro-panel,#plus-panel{top:auto!important;bottom:calc(168px + 74px)!important;max-height:26vh!important;z-index:44!important}
+#kap-rail,#pro-rail{bottom:calc(168px + 74px)!important;z-index:44!important}
+@media(min-width:900px){#kap-panel,#pro-panel,#plus-panel{top:0!important;bottom:0!important;max-height:100vh!important}}
+</style></body>
 </html>
