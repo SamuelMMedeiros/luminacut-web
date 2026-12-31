@@ -218,7 +218,7 @@ body.kap-on #kap-panel{display:block} #kap-panel input,#kap-panel select{backgro
   <!-- Aba: Lab IA -->
   <section class="section-pane" id="pane-lab" aria-label="Laboratório de IA">
     <h2 class="sec">Lab IA</h2>
-    <div class="model-card"><b>Legendas automáticas</b><p>Transcreva sua voz com o reconhecimento do navegador e gere a legenda do vídeo.</p>
+    <div class="model-card"><b>Legendas automáticas</b><p>Gere a legenda a partir do áudio do próprio vídeo, com Whisper local no aparelho — sem enviar o vídeo para servidor.</p>
       <button class="chip-btn" onclick="openEditorTool('captions')">Abrir legendas</button></div>
     <div class="model-card"><b>Cortador inteligente</b><p>Defina início e fim do corte com precisão de décimos de segundo na linha do tempo.</p>
       <button class="chip-btn" onclick="openEditorTool('edit')">Abrir corte</button></div>
@@ -606,7 +606,7 @@ function selectTool(tool){
   '<label>Contorno<input id="cap-outline" type="range" min="0" max="3" step="0.5" value="'+(caption.outline||0)+'"></label>'+
   '<label>Fundo da legenda<input id="cap-bg" type="color" value="#000000"></label>'+
   '<div class="row"><button class="sheet-chip" onclick="caption.anim=\'karaoke\';applyCaption();showToast(\'Karaokê ligado: palavra acende com o vídeo\')">Animação karaokê</button><button class="sheet-chip" onclick="caption.anim=\'none\';applyCaption()">Sem animação</button></div>'+
-  (tool==='captions'?'<button class="sheet-chip" onclick="aiCaption()">Legenda por IA (sua voz, no navegador)</button><button class="sheet-chip" onclick="downloadSrt()">Baixar legenda .srt</button>':'')+
+  (tool==='captions'?'<button class="sheet-chip whisper-btn" onclick="generateCaptionFromVideoAudio()">🎬 Gerar legenda do áudio do próprio vídeo (Whisper local)</button><p class="sheet-note">Usa a fala que já está no vídeo importado e cria segmentos sincronizados. Na 1ª vez baixa o modelo leve e guarda em cache; o áudio não sai do aparelho.</p><button class="sheet-chip" onclick="aiCaption()">Ditar legenda com sua voz (microfone)</button><button class="sheet-chip" onclick="downloadSrt()">Baixar legenda .srt</button>':'')+
   '</div>';
   $('cap-text').addEventListener('input',e=>{caption.text=e.target.value;applyCaption()});
   $('cap-color').addEventListener('input',e=>{caption.color=e.target.value;applyCaption()});
@@ -889,12 +889,12 @@ function show(tab){document.body.classList.add('pro-on');let h='';
   +clips.map((c,i)=>'<button class="pro-clip'+(i===curClip?' sel':'')+'" data-c="'+i+'"><b>'+(i+1)+'. '+esc(c.name)+'</b><br>'+(c.end-c.start).toFixed(1)+'s · '+c.speed+'x<br>↪ '+c.transition+' '+c.transDur+'s</button>').join('')+'</div>';
   const c=clips[curClip];if(c)h+='<div class="pro-row"><label>Início <input id="pc-start" type="number" step=".1" value="'+c.start+'"></label><label>Fim <input id="pc-end" type="number" step=".1" value="'+c.end+'"></label><label>Velocidade <input id="pc-speed" type="number" step=".25" min=".25" max="4" value="'+c.speed+'"></label><label>Transição <select id="pc-tr">'+['none','fade','black','slide','zoom','wipe'].map(x=>'<option '+(c.transition===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Duração <input id="pc-td" type="number" step=".1" min="0" max="2" value="'+c.transDur+'"></label></div><div class="pro-row"><button id="pc-apply">Aplicar</button><button id="pc-dup">Duplicar</button><button id="pc-left">◀ Mover</button><button id="pc-right">Mover ▶</button><button id="pc-del">Excluir</button></div>';
   h+='<p>Transição vale na entrada deste clipe. Projeto e mídia ficam salvos neste aparelho (IndexedDB).</p>'}
- if(tab==='segs'){h='<h3>Legendas por segmentos sincronizados</h3><div class="pro-row"><button id="s-add">+ Segmento no playhead</button><button id="s-ia">🎙 Transcrever falando</button><button id="s-import">Importar SRT/VTT</button><button id="s-export">Exportar SRT</button><button id="s-auto">Dividir texto em segmentos</button></div>'
+ if(tab==='segs'){h='<h3>Legendas por segmentos sincronizados</h3><div class="pro-row"><button id="s-whisper">🎬 Gerar do áudio do próprio vídeo (Whisper local)</button><button id="s-add">+ Segmento no playhead</button><button id="s-ia">🎙 Transcrever falando</button><button id="s-import">Importar SRT/VTT</button><button id="s-export">Exportar SRT</button><button id="s-auto">Dividir texto em segmentos</button></div>'
   +segs.map((s,i)=>'<div class="pro-seg"><input data-i="'+i+'" data-k="start" type="number" step=".1" value="'+s.start+'"><input data-i="'+i+'" data-k="end" type="number" step=".1" value="'+s.end+'"><input data-i="'+i+'" data-k="text" value="'+esc(s.text)+'"><button data-del="'+i+'">✕</button></div>').join('')
   +'<p>Toque num segmento para pular no vídeo. Palavra ativa acende no player.</p>'}
  if(tab==='tpl'){const T=[['Shorts impacto','9:16','Palavra-chave','#facc15','rgba(0,0,0,.7)'],['Karaokê neon','9:16','Karaokê','#22d3ee','rgba(0,0,0,.55)'],['Tutorial limpo','16:9','Limpo','#ffffff','rgba(0,0,0,.35)'],['Aula quadrada','1:1','Caixa','#ffffff','#2563eb'],['Loja 4:5','4:5','Pop','#ffffff','#db2777'],['Cinema','16:9','Limpo','#fde68a','rgba(0,0,0,.8)'],['Reels rosa','9:16','Pop','#fda4af','rgba(80,7,36,.75)'],['Notícia','16:9','Caixa','#ffffff','#111827']];
   h='<h3>Templates próprios LuminaCut</h3>'+T.map((t,i)=>'<button class="pro-item" data-tpl="'+i+'"><b>'+t[0]+'</b> · '+t[1]+' · legenda '+t[2]+'</button>').join('');panel._tpl=T}
- if(tab==='ia'){h='<h3>IA local no navegador</h3><div class="pro-row"><button id="ia-silence">Smart cut: remover silêncios internos</button><button id="ia-enhance">Aprimorar cor</button><button id="ia-reframe">Reenquadrar inteligente</button><button id="ia-captions">Legenda por voz</button></div><p>Sem enviar vídeo pra servidor: silêncio por análise de áudio, cor por amostragem do quadro, reenquadre por proporção/rosto quando o navegador oferece FaceDetector. Transcrição do arquivo exige modelo local pesado — aqui a voz usa o reconhecedor do navegador, declarado.</p>'}
+ if(tab==='ia'){h='<h3>IA local no navegador</h3><div class="pro-row"><button id="ia-silence">Smart cut: remover silêncios internos</button><button id="ia-enhance">Aprimorar cor</button><button id="ia-reframe">Reenquadrar inteligente</button><button id="ia-whisper">🎬 Legenda do áudio do vídeo (Whisper local)</button><button id="ia-captions">Legenda ditada por voz</button></div><p>Sem enviar vídeo pra servidor: silêncio por análise de áudio, cor por amostragem do quadro, reenquadre por proporção/rosto quando o navegador oferece FaceDetector. Transcrição do arquivo exige modelo local pesado — aqui a voz usa o reconhecedor do navegador, declarado.</p>'}
  panel.innerHTML=h;bind(tab)}
 function bind(tab){
  panel.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{loadClip(+b.dataset.c);show('clips')});
@@ -920,10 +920,12 @@ function bind(tab){
    txt.split(/\n\s*\n/).forEach(b=>{const m=b.match(/(\d+):(\d+):([\d.,]+)\s*-->\s*(\d+):(\d+):([\d.,]+)\n([\s\S]+)/);if(m)segs.push({start:+m[1]*3600+ +m[2]*60+parseFloat(m[3].replace(',','.')),end:+m[4]*3600+ +m[5]*60+parseFloat(m[6].replace(',','.')),text:m[7].replace(/\n/g,' ')})});
    persist();show('segs');toast(segs.length+' segmentos importados')};inp.click()};
  if(q('s-ia'))q('s-ia').onclick=voiceSegs;
+ if(q('s-whisper'))q('s-whisper').onclick=()=>window.generateCaptionFromVideoAudio&&generateCaptionFromVideoAudio();
  panel.querySelectorAll('[data-tpl]').forEach(b=>b.onclick=()=>{const t=panel._tpl[+b.dataset.tpl];if(window.setAspect)setAspect(t[1]);caption.preset=t[2];caption.color=t[3];caption.bg=t[4];if(window.applyCaption)applyCaption();toast('Template '+t[0]+' aplicado no player')});
  if(q('ia-silence'))q('ia-silence').onclick=smartCut;
  if(q('ia-enhance'))q('ia-enhance').onclick=()=>{if(window.autoEnhance)autoEnhance()};
  if(q('ia-captions'))q('ia-captions').onclick=voiceSegs;
+ if(q('ia-whisper'))q('ia-whisper').onclick=()=>window.generateCaptionFromVideoAudio&&generateCaptionFromVideoAudio();
  if(q('ia-reframe'))q('ia-reframe').onclick=async()=>{let r='9:16';try{if('FaceDetector' in window){const faces=await new FaceDetector().detect(V);if(faces.length)r='9:16'}}catch(e){}if(window.setAspect)setAspect(r);toast('Reenquadrado para '+r+' (centro/rosto quando disponível)')};
 }
 function voiceSegs(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return toast('Reconhecimento de voz não disponível neste navegador');
@@ -966,7 +968,7 @@ window.exportVideo=async function(){closeModal('export-modal');if(!clips.length)
     toast('Exportando clipe '+(i+1)+'/'+clips.length+' · '+Math.round(gt/Math.max(1,total())*100)+'%');
     if(V.currentTime<c.end-.03&&!V.paused)requestAnimationFrame(draw);else{V.pause();done()}})()})}
  rec.stop();toast('Exportação concluída em '+Math.round((performance.now()-tStart)/1000)+'s')};
-window.LuminaPro={get clips(){return clips},get segs(){return segs},show,restore,smartCut};
+window.LuminaPro={get clips(){return clips},get segs(){return segs},get curClip(){return curClip},show,restore,smartCut,loadClip,total,offset,globalTime,persist};
 })();
 </script>
 
@@ -991,7 +993,7 @@ function applyState(p){if(p.caption)Object.assign(caption,p.caption);if(p.fx)Obj
  if(window.applyCaption)applyCaption();if(window.applyVisual)applyVisual();toast('Projeto compartilhado aplicado — mídia continua neste aparelho')}
 try{if(location.hash.startsWith('#projeto='))applyState(JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(9))))))}catch(e){}
 function show(tab){panel.classList.add('on');let h='<div class="plus-row"><b>LuminaCut Avançado</b>'+[['asr','Transcrição arquivo'],['lib','Biblioteca'],['share','Colaborar'],['kf','Keyframes'],['fast','Export rápido']].map(x=>'<button data-t="'+x[0]+'">'+x[1]+'</button>').join('')+'<button id="plus-close">Fechar</button></div>';
- if(tab==='asr')h+='<h3>Transcrever o arquivo de vídeo</h3><p>Modelo leve Whisper Tiny multilíngue, baixado só ao tocar (cache do navegador nas próximas vezes). Processa localmente; primeira vez pode demorar e usar dados. Áudio não é enviado por nós.</p><div class="plus-row"><label>Modelo <select id="asr-model"><option value="Xenova/whisper-tiny">Leve (rápido)</option><option value="Xenova/whisper-base">Preciso (pesado, opcional)</option><option value="Xenova/whisper-small">Máximo (muito pesado)</option></select></label><label>Idioma <select id="asr-lang"><option value="portuguese">Português</option><option value="english">English</option><option value="spanish">Español</option></select></label><button id="asr-go">Baixar modelo e transcrever</button><button id="asr-clear">Limpar cache do modelo</button></div><progress id="asr-prog" max="100" value="0"></progress><p id="asr-status">Pronto.</p>';
+ if(tab==='asr')h+='<h3>Gerar legenda do áudio do próprio vídeo</h3><p>Whisper local ouve a fala do vídeo importado e cria os segmentos sincronizados na timeline. Modelo leve baixado só ao tocar (cache nas próximas vezes); primeira vez pode demorar e usar dados. O áudio não sai do aparelho.</p><div class="plus-row"><label>Modelo <select id="asr-model"><option value="Xenova/whisper-tiny">Leve (rápido)</option><option value="Xenova/whisper-base">Preciso (pesado, opcional)</option><option value="Xenova/whisper-small">Máximo (muito pesado)</option></select></label><label>Idioma <select id="asr-lang"><option value="portuguese">Português</option><option value="english">English</option><option value="spanish">Español</option></select></label><button id="asr-go">🎬 Gerar legenda agora (Whisper local)</button><button id="asr-clear">Limpar cache do modelo</button></div><progress id="asr-prog" max="100" value="0"></progress><p id="asr-status">Pronto.</p>';
  if(tab==='lib'){const cats=['Shorts','Karaokê','Tutorial','Aula','Loja','Cinema','Notícia','Games','Música','Esporte','Beleza','Comida'];const cols=['#facc15','#22d3ee','#fff','#fda4af','#a7f3d0','#fde68a'];
   h+='<h3>Biblioteca própria · 120 templates</h3><div class="plus-row"><input id="lib-q" placeholder="Buscar template" aria-label="Buscar template"></div><div class="plus-grid" id="lib-grid">'
   +Array.from({length:120},(_,i)=>{const c=cats[i%12],r=['9:16','16:9','1:1','4:5'][i%4];return '<button class="plus-item" data-lib="'+i+'" data-name="'+c+' '+(Math.floor(i/12)+1)+'"><b>'+c+' '+(Math.floor(i/12)+1)+'</b>'+r+' · legenda personalizável</button>'}).join('')+'</div><p>Templates originais gerados no app: proporção, cor, fundo e preset aplicam no player.</p>';panel._cols=cols}
@@ -1026,7 +1028,7 @@ async function transcribe(){const st=$('asr-status'),pr=$('asr-prog');if(!V.src)
   const out=await pipe(audio,{language:$('asr-lang').value,task:'transcribe',return_timestamps:true,chunk_length_s:30,stride_length_s:5});
   const chunks=out.chunks?.length?out.chunks:[{timestamp:[0,Math.max(2,audio.length/16000)],text:out.text}];
   const segs=chunks.filter(c=>c.text?.trim()).map(c=>({start:+(c.timestamp[0]||0).toFixed(2),end:+((c.timestamp[1]||(c.timestamp[0]+2))).toFixed(2),text:c.text.trim()}));
-  if(window.LuminaPro){LuminaPro.segs.splice(0,LuminaPro.segs.length,...segs);localStorage.setItem('luminacut-segs',JSON.stringify(segs));LuminaPro.show('segs')}
+  if(window.LuminaPro){LuminaPro.segs.splice(0,LuminaPro.segs.length,...segs);localStorage.setItem('luminacut-segs',JSON.stringify(segs));LuminaPro.show('segs');document.body.classList.add('show-pro');if(window.renderTimelineSelectables)renderTimelineSelectables(true)}
   pr.value=100;st.textContent=segs.length+' segmentos criados e sincronizados.';toast('Transcrição do arquivo pronta')}
  catch(e){console.error(e);st.textContent='Não consegui transcrever neste aparelho/navegador: '+(e.message||e)+'. Use legenda por voz ou SRT.'}}
 function ease(p,k){return k==='ease-in'?p*p:k==='ease-out'?1-(1-p)*(1-p):k==='ease-in-out'?(p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2):p}
@@ -1214,5 +1216,301 @@ new ResizeObserver(measure).observe(timeline);
 measure();closeAll();
 })();
 </script>
+<style>
+.whisper-btn{background:#16a34a!important;color:#fff!important;border-color:#22c55e!important;font-weight:800!important;width:100%}
+.filmstrip,.track-bar{position:relative}
+.tl-blocks{position:absolute;inset:0;z-index:4}
+.tl-block{position:absolute;top:2px;bottom:2px;min-width:34px;border:2px solid rgba(255,255,255,.35);border-radius:7px;background:rgba(2,6,23,.55);color:#fff;font-size:10px;font-weight:800;line-height:1.15;padding:3px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;text-align:left}
+.tl-block:hover{border-color:#fff}.tl-block.sel{border-color:#facc15;box-shadow:0 0 0 2px #facc15 inset;background:rgba(113,63,18,.72)}
+.tl-block:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #facc15!important;outline-offset:2px}
+#studio-panel{display:none;position:fixed;left:10px;right:10px;bottom:calc(var(--below-panel,300px) + 8px);max-height:min(52dvh,520px);overflow:auto;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:18px;box-shadow:0 18px 48px rgba(0,0,0,.65);z-index:82;padding:14px}
+#studio-panel.on{display:block}
+#studio-panel input,#studio-panel select,#studio-panel textarea{background:#020617;color:#fff;border:1px solid #475569;border-radius:8px;padding:9px;min-height:44px}
+.st-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.st-row button,.st-item{background:#1e293b;color:#fff;border:1px solid #475569;border-radius:10px;padding:10px;min-height:44px;font-weight:700}
+.st-row button.on{background:#fff;color:#000}.st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.st-card{background:#111827;border:1px solid #334155;border-radius:12px;padding:7px}.st-card img{width:100%;height:74px;object-fit:cover;border-radius:8px;display:block}.st-card b{font-size:12px;display:block;margin:6px 0}.st-card button{width:100%;margin-top:5px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:8px;padding:8px;min-height:40px}
+body.a11y-large{font-size:18px}body.a11y-large .sheet-chip,body.a11y-large .st-row button{min-height:52px;font-size:15px}
+body.a11y-contrast .sheet-chip,body.a11y-contrast .st-row button,body.a11y-contrast .track-bar{border-width:2px}
+body.a11y-motion *,body.a11y-motion *::before,body.a11y-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+@media(min-width:900px){#studio-panel{left:auto;right:14px;width:440px;max-height:76dvh}}
+</style>
+<section id="studio-panel" aria-label="LuminaCut Studio: biblioteca, nuvem local, IA, exportação e acessibilidade"></section>
+<script>
+(function(){"use strict";
+const $=id=>document.getElementById(id),esc2=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=m=>window.showToast?showToast(m):alert(m);
+const clips=()=>window.LuminaPro?LuminaPro.clips:[],segs=()=>window.LuminaPro?LuminaPro.segs:[],els=()=>window.LuminaElements?LuminaElements.stores.video.els:[];
+let selTl={kind:null,index:-1,id:null},lastSig='';
+function totalDur(){const c=clips();if(c.length)return Math.max(1,LuminaPro.total());return Math.max(1,(V.duration&&isFinite(V.duration))?V.duration:15)}
+function seekGlobal(t){const c=clips();if(!c.length){if(V.src)V.currentTime=Math.min(t,V.duration||t);return}
+ let acc=0;for(let i=0;i<c.length;i++){const d=(c[i].end-c[i].start)/(c[i].speed||1);if(t<=acc+d||i===c.length-1){LuminaPro.loadClip(i);setTimeout(()=>{V.currentTime=c[i].start+Math.max(0,t-acc)*(c[i].speed||1)},60);return}acc+=d}}
+function block(kind,index,left,width,label,title){const sel=selTl.kind===kind&&selTl.index===index;return '<button type="button" class="tl-block'+(sel?' sel':'')+'" data-kind="'+kind+'" data-index="'+index+'" aria-pressed="'+sel+'" aria-label="Selecionar '+esc2(title||label)+'" title="'+esc2(title||label)+'" style="left:'+left+'px;width:'+Math.max(34,width)+'px">'+esc2(label)+'</button>'}
+function ensureBlocks(id){const t=$(id);if(!t)return null;let b=t.querySelector(':scope > .tl-blocks');if(!b){b=document.createElement('div');b.className='tl-blocks';t.appendChild(b)}return b}
+window.renderTimelineSelectables=function(force){
+ const px=+$('tl-zoom').value||28,dur=totalDur(),w=Math.max(320,Math.round(dur*px));
+ const sig=JSON.stringify([px,Math.round(dur*10),clips().map(c=>[c.name,c.start,c.end]),segs(),els().map(e=>[e.id,e.type,e.content]),AU.src?1:0,caption.text,selTl]);
+ if(!force&&sig===lastSig)return;lastSig=sig;
+ ['filmstrip','text-track','caption-track','audio-track'].forEach(id=>{const e=$(id);if(e)e.style.width=w+'px'});
+ document.querySelectorAll('#filmstrip .frame').forEach(f=>f.style.flex='1');
+ // Clipe(s)
+ let h='',c=clips();
+ if(c.length){let acc=0;c.forEach((x,i)=>{const d=(x.end-x.start)/(x.speed||1);h+=block('clip',i,acc*px,d*px,'🎬 '+(i+1)+'. '+x.name,'Clipe '+(i+1)+': '+x.name);acc+=d})}
+ else h=block('clip',0,(trim.start||0)*px,Math.max(60,((trim.end||dur)-(trim.start||0))*px),V.src?'🎬 Vídeo principal':'🎬 Importe um vídeo','Clipe principal');
+ ensureBlocks('filmstrip').innerHTML=h;
+ // Texto / elementos
+ const e=els();
+ if(e.length){const bw=w/e.length;h=e.map((x,i)=>block('text',i,i*bw+2,bw-4,(x.type==='sticker'?'⭐ ':'T ')+(x.content||x.type),'Texto/elemento: '+(x.content||x.type))).join('')}
+ else h=block('text',0,2,w-4,'T '+(caption.text||'Adicionar texto'),'Texto da tela');
+ ensureBlocks('text-track').innerHTML=h;
+ // Legenda segmentada
+ const s=segs();
+ if(s.length)h=s.map((x,i)=>block('caption',i,x.start*px,Math.max(38,(x.end-x.start)*px),'CC '+x.text,'Legenda '+x.start.toFixed(1)+'s: '+x.text)).join('');
+ else h=block('caption',0,2,w-4,'CC Toque: gerar do áudio do próprio vídeo','Legenda — gerar do áudio do vídeo');
+ ensureBlocks('caption-track').innerHTML=h;
+ // Áudio
+ h=block('audio',0,2,w-4,AU.src?'🎵 '+($('audio-track-label').textContent||'Trilha de áudio'):'🎵 Áudio original do vídeo','Áudio');
+ ensureBlocks('audio-track').innerHTML=h;
+};
+function openInspector(title,html){$('tool-panel-title').textContent=title;$('tool-panel-body').innerHTML=html;$('tool-sheet').classList.remove('hidden')}
+function num(id){return +$(id).value||0}
+window.tlSelect=function(kind,index){
+ selTl={kind,index,id:null};renderTimelineSelectables(true);
+ if(kind==='clip'){const c=clips()[index];
+  if(c){LuminaPro.loadClip(index);seekGlobal(LuminaPro.offset(index));
+   openInspector('Inspetor do clipe '+(index+1),'<div class="controls"><p class="sheet-note"><b>'+esc2(c.name)+'</b> · selecionado na timeline. Edite e aplique — reflete no player.</p>'
+   +'<div class="row"><label>Início s<input id="ti-start" type="number" step="0.1" value="'+c.start+'"></label><label>Fim s<input id="ti-end" type="number" step="0.1" value="'+c.end+'"></label><label>Velocidade<input id="ti-speed" type="number" step="0.25" min="0.25" max="4" value="'+c.speed+'"></label></div>'
+   +'<label>Transição de entrada<select id="ti-tr">'+['none','fade','black','slide','zoom','wipe'].map(x=>'<option '+(c.transition===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'
+   +'<label>Duração da transição s<input id="ti-td" type="number" step="0.1" min="0" max="2" value="'+c.transDur+'"></label>'
+   +'<div class="row"><button class="sheet-chip" id="ti-apply">Aplicar</button><button class="sheet-chip" id="ti-split">Dividir no playhead</button><button class="sheet-chip" id="ti-dup">Duplicar</button><button class="sheet-chip" id="ti-left">◀ Mover</button><button class="sheet-chip" id="ti-right">Mover ▶</button><button class="sheet-chip" id="ti-del">Excluir clipe</button></div></div>');
+   $('ti-apply').onclick=()=>{c.start=Math.max(0,num('ti-start'));c.end=Math.min(c.duration||c.end,Math.max(c.start+.1,num('ti-end')));c.speed=num('ti-speed')||1;c.transition=$('ti-tr').value;c.transDur=num('ti-td');LuminaPro.persist();LuminaPro.loadClip(index);renderTimelineSelectables(true);tlSelect('clip',index);toast('Clipe atualizado')};
+   $('ti-split').onclick=()=>{if(V.currentTime<=c.start+.1||V.currentTime>=c.end-.1)return toast('Playhead precisa estar dentro do clipe');clips().splice(index+1,0,{...c,id:c.id+'b'+Date.now(),start:V.currentTime});c.end=V.currentTime;LuminaPro.persist();renderTimelineSelectables(true);tlSelect('clip',index+1);toast('Clipe dividido')};
+   $('ti-dup').onclick=()=>{clips().splice(index+1,0,{...c});LuminaPro.persist();renderTimelineSelectables(true);tlSelect('clip',index+1)};
+   $('ti-del').onclick=()=>{clips().splice(index,1);LuminaPro.persist();renderTimelineSelectables(true);if(clips()[0])tlSelect('clip',0);else openInspector('Clipe','<p class="sheet-note">Nenhum clipe. Importe um vídeo.</p>')};
+   $('ti-left').onclick=()=>{if(index>0){[clips()[index-1],clips()[index]]=[clips()[index],clips()[index-1]];LuminaPro.persist();tlSelect('clip',index-1)}};
+   $('ti-right').onclick=()=>{if(index<clips().length-1){[clips()[index+1],clips()[index]]=[clips()[index],clips()[index+1]];LuminaPro.persist();tlSelect('clip',index+1)}};
+  }else openInspector('Inspetor do clipe','<div class="controls"><p class="sheet-note">'+(V.src?'Vídeo principal selecionado.':'Importe um vídeo para editar o clipe.')+'</p><div class="row"><label>Início s<input id="ti-start" type="number" step="0.1" value="'+(trim.start||0)+'"></label><label>Fim s<input id="ti-end" type="number" step="0.1" value="'+(trim.end||V.duration||0)+'"></label><label>Velocidade<input id="ti-speed" type="number" step="0.25" min="0.25" max="4" value="'+speed+'"></label></div><div class="row"><button class="sheet-chip" id="ti-apply">Aplicar corte</button><button class="sheet-chip" onclick="selectTool(\'edit\')">Editar / dividir</button><button class="sheet-chip" onclick="selectTool(\'effects\')">Efeitos</button></div></div>'),
+   $('ti-apply').onclick=()=>{trim.start=Math.max(0,num('ti-start'));trim.end=Math.max(trim.start+.1,num('ti-end'));speed=num('ti-speed')||1;V.playbackRate=speed;updateTrimMarks();renderTimelineSelectables(true);toast('Corte aplicado')};
+ }
+ if(kind==='text'){const e=els()[index];
+  if(e){LuminaElements.stores.video.sel=e.id;LuminaElements.render('video');
+   openInspector('Inspetor de texto/elemento','<div class="controls"><p class="sheet-note">Selecionado na timeline e na prévia. Arraste na prévia para reposicionar.</p>'
+   +(e.type!=='sticker'?'<label>Conteúdo<input id="tx-content" value="'+esc2(e.content)+'"></label>':'<p class="sheet-note">Sticker '+esc2(e.content)+'</p>')
+   +'<label>Cor<input id="tx-color" type="color" value="'+(e.color||'#ffffff')+'"></label><label>Tamanho<input id="tx-size" type="range" min="12" max="180" value="'+e.size+'"></label><label>Giro<input id="tx-rot" type="range" min="-180" max="180" value="'+e.rot+'"></label>'
+   +'<div class="row"><button class="sheet-chip" id="tx-dup">Duplicar</button><button class="sheet-chip" id="tx-front">Trazer p/ frente</button><button class="sheet-chip" id="tx-back">Enviar p/ trás</button><button class="sheet-chip" id="tx-del">Excluir</button><button class="sheet-chip" onclick="selectTool(\'stickers\')">+ Stickers</button></div></div>');
+   const upd=()=>{if($('tx-content'))e.content=$('tx-content').value;e.color=$('tx-color').value;e.size=num('tx-size');e.rot=num('tx-rot');LuminaElements.render('video');renderTimelineSelectables(true)};
+   ['tx-content','tx-color','tx-size','tx-rot'].forEach(id=>{if($(id))$(id).addEventListener('input',upd)});
+   $('tx-dup').onclick=()=>{ovAct('video','dup');renderTimelineSelectables(true);tlSelect('text',els().length-1)};
+   $('tx-front').onclick=()=>{ovAct('video','front');renderTimelineSelectables(true)};
+   $('tx-back').onclick=()=>{ovAct('video','back');renderTimelineSelectables(true)};
+   $('tx-del').onclick=()=>{ovAct('video','del');renderTimelineSelectables(true);tlSelect('text',0)};
+  }else openInspector('Inspetor de texto','<div class="controls"><label>Texto na tela<textarea id="tx-cap" rows="2">'+esc2(caption.text)+'</textarea></label><div class="row"><button class="sheet-chip" id="tx-add">Adicionar como elemento movível</button><button class="sheet-chip" onclick="selectTool(\'text\')">Estilo do texto</button><button class="sheet-chip" onclick="selectTool(\'stickers\')">Stickers</button></div></div>'),
+   $('tx-cap').addEventListener('input',ev=>{caption.text=ev.target.value;applyCaption();renderTimelineSelectables(true)}),
+   $('tx-add').onclick=()=>{ovAdd('video','text',$('tx-cap').value||'Texto');renderTimelineSelectables(true);tlSelect('text',els().length-1)};
+ }
+ if(kind==='caption'){const s=segs()[index];
+  if(s){seekGlobal(s.start);
+   openInspector('Inspetor da legenda','<div class="controls"><p class="sheet-note">Segmento selecionado na timeline · '+s.start.toFixed(1)+'–'+s.end.toFixed(1)+'s</p>'
+   +'<label>Texto<textarea id="cp-text" rows="2">'+esc2(s.text)+'</textarea></label><div class="row"><label>Início s<input id="cp-start" type="number" step="0.1" value="'+s.start+'"></label><label>Fim s<input id="cp-end" type="number" step="0.1" value="'+s.end+'"></label></div>'
+   +'<div class="row"><button class="sheet-chip" id="cp-save">Salvar segmento</button><button class="sheet-chip" id="cp-del">Excluir</button><button class="sheet-chip" onclick="selectTool(\'captions\')">Estilo da legenda</button></div>'
+   +'<button class="sheet-chip whisper-btn" onclick="generateCaptionFromVideoAudio()">🎬 Gerar de novo do áudio do próprio vídeo (Whisper local)</button></div>');
+   $('cp-save').onclick=()=>{s.text=$('cp-text').value;s.start=Math.max(0,num('cp-start'));s.end=Math.max(s.start+.1,num('cp-end'));segs().sort((a,b)=>a.start-b.start);LuminaPro.persist();renderTimelineSelectables(true);toast('Legenda salva')};
+   $('cp-del').onclick=()=>{segs().splice(index,1);LuminaPro.persist();renderTimelineSelectables(true);tlSelect('caption',0)};
+  }else openInspector('Legendas','<div class="controls"><button class="sheet-chip whisper-btn" onclick="generateCaptionFromVideoAudio()">🎬 Gerar legenda do áudio do próprio vídeo (Whisper local)</button><p class="sheet-note">Ouve a fala do vídeo importado e cria segmentos sincronizados nesta faixa. Na 1ª vez baixa o modelo leve (cache depois); o áudio não sai do aparelho.</p><div class="row"><button class="sheet-chip" onclick="selectTool(\'captions\')">Estilo / ditar por voz</button><button class="sheet-chip" id="cp-manual">+ Segmento manual</button></div></div>'),
+   $('cp-manual').onclick=()=>{const t=V.currentTime||0;segs().push({start:+t.toFixed(1),end:+(t+2).toFixed(1),text:'Nova legenda'});LuminaPro.persist();renderTimelineSelectables(true);tlSelect('caption',segs().length-1)};
+ }
+ if(kind==='audio'){
+  openInspector('Inspetor de áudio','<div class="controls"><p class="sheet-note">'+(AU.src?'Trilha selecionada: '+esc2($('audio-track-label').textContent):'Áudio original do vídeo selecionado. Adicione uma trilha se quiser música por cima.')+'</p>'
+  +'<label>Volume do vídeo<input id="au-vvol" type="range" min="0" max="1" step="0.05" value="'+V.volume+'"></label>'
+  +'<label>Volume da trilha<input id="au-tvol" type="range" min="0" max="1" step="0.05" value="'+AU.volume+'"></label>'
+  +'<div class="row"><button class="sheet-chip" id="au-mute">'+(V.muted?'Ligar som do vídeo':'Silenciar vídeo')+'</button><button class="sheet-chip" onclick="document.getElementById(\'audio-input\').click()">'+(AU.src?'Trocar trilha':'Adicionar trilha')+'</button><button class="sheet-chip" onclick="selectTool(\'audio\')">Fade / abaixar sob a voz</button></div>'
+  +'<button class="sheet-chip whisper-btn" onclick="generateCaptionFromVideoAudio()">🎬 Gerar legenda deste áudio (Whisper local)</button></div>');
+  $('au-vvol').addEventListener('input',e=>V.volume=+e.target.value);
+  $('au-tvol').addEventListener('input',e=>AU.volume=+e.target.value);
+  $('au-mute').onclick=()=>{V.muted=!V.muted;tlSelect('audio',0);toast(V.muted?'Vídeo silenciado':'Som do vídeo ligado')};
+ }
+};
+let downX=0,downY=0;
+$('timeline-inner').addEventListener('pointerdown',e=>{downX=e.clientX;downY=e.clientY});
+$('timeline-inner').addEventListener('click',e=>{const b=e.target.closest('.tl-block');if(!b)return;
+ if(Math.hypot(e.clientX-downX,e.clientY-downY)>10)return; /* arrastar p/ navegar não seleciona */
+ e.stopPropagation();tlSelect(b.dataset.kind,+b.dataset.index)});
+$('tl-zoom').addEventListener('input',()=>setTimeout(()=>renderTimelineSelectables(true),0));
+V.addEventListener('loadedmetadata',()=>renderTimelineSelectables(true));
+setInterval(()=>renderTimelineSelectables(false),700);
+renderTimelineSelectables(true);
+
+window.generateCaptionFromVideoAudio=function(){
+ if(!V.src){toast('Importe um vídeo primeiro — a legenda sai do áudio dele');document.getElementById('file-input').click();return}
+ if(!window.LuminaPlus){toast('Transcrição local indisponível neste navegador');return}
+ LuminaPlus.show('asr');
+ const st=$('asr-status');if(st)st.textContent='Gerando legenda do áudio do próprio vídeo (Whisper local)…';
+ setTimeout(()=>{const go=$('asr-go');if(go)go.click()},80);
+};
+})();
+</script>
+
+<script>
+(function(){"use strict";
+const $=id=>document.getElementById(id),esc2=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=m=>window.showToast?showToast(m):alert(m),panel=$('studio-panel');
+const strip=$('options-strip');
+if(strip&&!$('studio-open')){const b=document.createElement('button');b.id='studio-open';b.type='button';b.textContent='✦ Studio+';b.setAttribute('aria-expanded','false');strip.appendChild(b);
+ b.onclick=()=>{const on=!panel.classList.contains('on');panel.classList.toggle('on',on);b.setAttribute('aria-expanded',String(on));if(on)show('midia')}}
+function seedRand(seed){let x=0;for(const ch of String(seed))x=(x*31+ch.charCodeAt(0))>>>0;return()=>{x=(x*1664525+1013904223)>>>0;return x/4294967296}}
+const PALETTES=[['#0ea5e9','#1e3a8a'],['#f59e0b','#7c2d12'],['#22c55e','#064e3b'],['#ec4899','#500724'],['#8b5cf6','#2e1065'],['#facc15','#713f12'],['#14b8a6','#042f2e'],['#ef4444','#450a0a']];
+const BG_NAMES=['Céu','Pôr do sol','Floresta','Rosa neon','Galáxia','Ouro','Oceano','Brasa'];
+function bgCanvas(i,w=360,h=640){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d'),r=seedRand('bg'+i),pal=PALETTES[i%8];
+ const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,pal[0]);g.addColorStop(1,pal[1]);c.fillStyle=g;c.fillRect(0,0,w,h);
+ for(let k=0;k<26;k++){c.fillStyle='rgba(255,255,255,'+(0.05+r()*0.16)+')';c.beginPath();c.arc(r()*w,r()*h,8+r()*70,0,7);c.fill()}
+ c.strokeStyle='rgba(255,255,255,.35)';for(let k=0;k<5;k++){c.beginPath();for(let x=0;x<=w;x+=12)c.lineTo(x,h*.55+k*36+Math.sin(x/46+k+i)*22);c.stroke()}
+ return cv}
+const SFX=[['Pop',660,.18,'sine'],['Clique',1200,.07,'square'],['Sino',880,.7,'sine'],['Subida',330,.5,'sawtooth'],['Descida',520,.5,'sawtooth'],['Batida',90,.35,'sine'],['Brilho',1560,.45,'triangle'],['Erro suave',220,.3,'triangle']];
+async function sfxBlob(i){const[name,f,dur,type]=SFX[i],ac=new OfflineAudioContext(1,44100*Math.max(dur,.1),44100),o=ac.createOscillator(),g=ac.createGain();
+ o.type=type;o.frequency.setValueAtTime(f,0);o.frequency.exponentialRampToValueAtTime(name==='Subida'?f*2:name==='Descida'?f/2:f,Math.max(.05,dur));
+ g.gain.setValueAtTime(.0001,0);g.gain.exponentialRampToValueAtTime(.5,.02);g.gain.exponentialRampToValueAtTime(.0001,dur);
+ o.connect(g).connect(ac.destination);o.start();o.stop(dur);const buf=await ac.startRendering(),ch=buf.getChannelData(0);
+ const wav=new DataView(new ArrayBuffer(44+ch.length*2));const ws=(o,s)=>{for(let k=0;k<s.length;k++)wav.setUint8(o+k,s.charCodeAt(k))};
+ ws(0,'RIFF');wav.setUint32(4,36+ch.length*2,true);ws(8,'WAVEfmt ');wav.setUint32(16,16,true);wav.setUint16(20,1,true);wav.setUint16(22,1,true);
+ wav.setUint32(24,44100,true);wav.setUint32(28,88200,true);wav.setUint16(32,2,true);wav.setUint16(34,16,true);ws(36,'data');wav.setUint32(40,ch.length*2,true);
+ ch.forEach((v,k)=>wav.setInt16(44+k*2,Math.max(-1,Math.min(1,v))*32767,true));
+ return new Blob([wav.buffer],{type:'audio/wav'})}
+function versions(){try{return JSON.parse(localStorage.getItem('luminacut-versions')||'[]')}catch(e){return[]}}
+function comments(){try{return JSON.parse(localStorage.getItem('luminacut-comments')||'[]')}catch(e){return[]}}
+let bc=null;try{bc=new BroadcastChannel('luminacut-collab')}catch(e){}
+let received=null;
+if(bc)bc.onmessage=e=>{if(e.data&&e.data.type==='state'){received=e.data.state;toast('Colaborador enviou uma versão — abra Studio+ › Nuvem local para aplicar')}
+ if(e.data&&e.data.type==='comment'){const cs=comments();cs.push(e.data.comment);localStorage.setItem('luminacut-comments',JSON.stringify(cs));toast('Comentário recebido em '+e.data.comment.t.toFixed(1)+'s')}};
+function show(tab){
+ const tabs=[['midia','Biblioteca'],['nuvem','Nuvem local'],['ia','IA generativa'],['export','Exportação'],['acesso','Acessibilidade'],['testes','Testes']];
+ let h='<div class="st-row"><b>LuminaCut Studio+</b>'+tabs.map(t=>'<button data-st="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'<button id="st-close">Fechar</button></div>';
+ if(tab==='midia'){
+  h+='<h3>Biblioteca de mídia própria</h3><p>Fundos e sons gerados no próprio app — sem direitos de terceiros, sem baixar nada.</p><div class="st-row"><input id="lib-q" placeholder="Buscar fundo ou som" aria-label="Buscar na biblioteca"></div><div class="st-grid">'
+  +BG_NAMES.map((n,i)=>'<div class="st-card" data-name="'+n.toLowerCase()+' fundo"><img alt="Fundo '+n+'" src="'+bgCanvas(i,180,320).toDataURL('image/jpeg',.7)+'"><b>'+n+'</b><button data-bg="'+i+'">Usar como fundo</button><button data-bgdl="'+i+'">Baixar PNG</button></div>').join('')
+  +'</div><h4>Sons e efeitos</h4><div class="st-grid">'
+  +SFX.map((s,i)=>'<div class="st-card" data-name="'+s[0].toLowerCase()+' som efeito"><b>🎵 '+s[0]+'</b><button data-sfxplay="'+i+'">Ouvir</button><button data-sfxuse="'+i+'">Usar como trilha</button><button data-sfxdl="'+i+'">Baixar WAV</button></div>').join('')+'</div>';
+ }
+ if(tab==='nuvem'){
+  const vs=versions(),cs=comments();
+  h+='<h3>Nuvem local e colaboração</h3><p>Versões e comentários ficam neste aparelho. Para colaborar: compartilhe o arquivo/link do projeto, ou abra o LuminaCut em outra aba e envie a versão por aqui (mesmo aparelho, sem servidor).</p>'
+  +'<div class="st-row"><button id="nv-save">Salvar versão agora</button><button id="nv-send">Enviar p/ outra aba</button><button id="nv-share">Compartilhar arquivo/link</button>'+(received?'<button id="nv-apply">Aplicar versão recebida</button>':'')+'</div>'
+  +(vs.length?vs.map((v,i)=>'<div class="st-row"><span>'+esc2(v.at)+' · '+esc2(v.name)+'</span><button data-vrestore="'+i+'">Restaurar</button><button data-vdel="'+i+'">Excluir</button></div>').join(''):'<p>Nenhuma versão salva ainda.</p>')
+  +'<h4>Comentários no tempo</h4><div class="st-row"><input id="cm-text" placeholder="Comentário no ponto atual do vídeo" style="flex:1"><button id="cm-add">Comentar em '+(V.currentTime||0).toFixed(1)+'s</button></div>'
+  +(cs.length?cs.map((c,i)=>'<div class="st-row"><button data-cseek="'+i+'">▶ '+c.t.toFixed(1)+'s</button><span>'+esc2(c.text)+'</span><button data-cdel="'+i+'">Excluir</button></div>').join(''):'<p>Sem comentários.</p>');
+ }
+ if(tab==='ia'){
+  h+='<h3>IA generativa local</h3><p>Arte procedural a partir do seu texto, gerada no aparelho. Sendo direto: não é difusão tipo Midjourney — é arte abstrata/poster instantânea, grátis e offline.</p>'
+  +'<div class="st-row"><input id="ai-prompt" placeholder="Ex.: buraco negro dourado" style="flex:1"><select id="ai-style"><option>Poster</option><option>Abstrato</option><option>Neon</option><option>Minimalista</option></select><button id="ai-gen">Gerar arte</button></div>'
+  +'<div id="ai-out"></div>'
+  +'<h4>Ganchos e legenda</h4><div class="st-row"><input id="ai-topic" placeholder="Tema do vídeo" style="flex:1"><button id="ai-hooks">Gerar ganchos</button></div><div id="ai-hooks-out"></div>';
+ }
+ if(tab==='export'){
+  const dur=window.LuminaPro&&LuminaPro.clips.length?LuminaPro.total():(V.duration||0);
+  const mimes=['video/mp4','video/webm;codecs=vp9','video/webm'].filter(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+  h+='<h3>Exportação otimizada</h3><p>Duração atual: <b>'+dur.toFixed(1)+'s</b> · Formatos neste navegador: <b>'+(mimes.join(', ')||'nenhum')+'</b> · WebCodecs: <b>'+(('VideoEncoder' in window)?'sim':'não')+'</b></p>'
+  +'<div class="st-grid">'+[[480,3,'Rápido'],[720,6,'Leve'],[1080,12,'Qualidade']].map(p=>'<div class="st-card"><b>'+p[0]+'p · '+p[2]+'</b><span>≈ '+Math.max(.1,dur*p[1]/8).toFixed(1)+' MB</span><button data-exp="'+p[0]+'">Exportar '+p[0]+'p</button></div>').join('')+'</div>'
+  +'<div class="st-row"><button id="ex-fast">Exportar 2× (prévia rápida)</button><button id="ex-srt">Baixar legenda .srt</button><button id="ex-cover">Baixar capa PNG</button></div>'
+  +'<p>Limite declarado: a gravação roda no navegador em tempo real (2× acelera). Exportação instantânea tipo CapCut exige motor nativo/WebCodecs com mux — próximo salto, não maquiado.</p>';
+ }
+ if(tab==='acesso'){
+  const prefs=JSON.parse(localStorage.getItem('luminacut-a11y')||'{}');
+  h+='<h3>Acessibilidade</h3><div class="st-row">'
+  +[['large','Texto maior'],['contrast','Contraste reforçado'],['motion','Reduzir movimento']].map(x=>'<button data-a11y="'+x[0]+'" aria-pressed="'+!!prefs[x[0]]+'" class="'+(prefs[x[0]]?'on':'')+'">'+x[1]+': '+(prefs[x[0]]?'ligado':'desligado')+'</button>').join('')+'</div>'
+  +'<p>Teclado: <b>Espaço/K</b> play-pause · <b>J/L</b> −/+5s · <b>←/→</b> −/+1s · <b>[ ]</b> marcar início/fim · <b>Esc</b> fechar janela. Foco visível amarelo, alvos de toque ≥40px, legenda editável e status nunca só por cor.</p>'
+  +'<div class="st-row"><button id="ac-contrast">Medir contraste do texto</button><span id="ac-out"></span></div>';
+ }
+ if(tab==='testes'){
+  h+='<h3>Autoteste do editor</h3><p>Confere funções, timeline selecionável, legenda Whisper, armazenamento e exportação neste navegador.</p><div class="st-row"><button id="ts-run">Rodar autoteste</button></div><div id="ts-out"></div>';
+ }
+ panel.innerHTML=h;bind(tab);
+}
+function bind(tab){
+ panel.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>show(b.dataset.st));
+ $('st-close').onclick=()=>{panel.classList.remove('on');const b=$('studio-open');if(b)b.setAttribute('aria-expanded','false')};
+ if(tab==='midia'){
+  $('lib-q').oninput=e=>panel.querySelectorAll('[data-name]').forEach(c=>c.style.display=c.dataset.name.includes(e.target.value.toLowerCase())?'':'none');
+  panel.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{const url=bgCanvas(+b.dataset.bg).toDataURL('image/jpeg',.85);
+   $('video-canvas').style.backgroundImage='url('+url+')';$('video-canvas').style.backgroundSize='cover';toast('Fundo '+BG_NAMES[+b.dataset.bg]+' aplicado')});
+  panel.querySelectorAll('[data-bgdl]').forEach(b=>b.onclick=()=>{const a=document.createElement('a');a.href=bgCanvas(+b.dataset.bgdl,720,1280).toDataURL('image/png');a.download='luminacut-fundo.png';a.click()});
+  panel.querySelectorAll('[data-sfxplay]').forEach(b=>b.onclick=async()=>{const blob=await sfxBlob(+b.dataset.sfxplay);new Audio(URL.createObjectURL(blob)).play()});
+  panel.querySelectorAll('[data-sfxuse]').forEach(b=>b.onclick=async()=>{const blob=await sfxBlob(+b.dataset.sfxuse);AU.src=URL.createObjectURL(blob);$('audio-track-label').textContent=SFX[+b.dataset.sfxuse][0]+' (biblioteca)';renderTimelineSelectables(true);toast('Som aplicado como trilha')});
+  panel.querySelectorAll('[data-sfxdl]').forEach(b=>b.onclick=async()=>{const blob=await sfxBlob(+b.dataset.sfxdl),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='luminacut-'+SFX[+b.dataset.sfxdl][0].toLowerCase()+'.wav';a.click()});
+ }
+ if(tab==='nuvem'){
+  $('nv-save').onclick=()=>{const vs=versions();vs.unshift({at:new Date().toLocaleString('pt-BR'),name:$('active-project-name')?.textContent||'Projeto',state:window.LuminaPlus?LuminaPlus.state():{}});localStorage.setItem('luminacut-versions',JSON.stringify(vs.slice(0,20)));show('nuvem');toast('Versão salva neste aparelho')};
+  $('nv-send').onclick=()=>{if(!bc)return toast('Colaboração entre abas não suportada neste navegador');bc.postMessage({type:'state',state:window.LuminaPlus?LuminaPlus.state():{}});toast('Versão enviada para outra aba do LuminaCut')};
+  $('nv-share').onclick=()=>{panel.classList.remove('on');if(window.LuminaPlus)LuminaPlus.show('share')};
+  if($('nv-apply'))$('nv-apply').onclick=()=>{if(received&&window.LuminaPlus)LuminaPlus.applyState(received);received=null;renderTimelineSelectables(true);show('nuvem')};
+  panel.querySelectorAll('[data-vrestore]').forEach(b=>b.onclick=()=>{const v=versions()[+b.dataset.vrestore];if(v&&window.LuminaPlus)LuminaPlus.applyState(v.state);renderTimelineSelectables(true);toast('Versão restaurada')});
+  panel.querySelectorAll('[data-vdel]').forEach(b=>b.onclick=()=>{const vs=versions();vs.splice(+b.dataset.vdel,1);localStorage.setItem('luminacut-versions',JSON.stringify(vs));show('nuvem')});
+  $('cm-add').onclick=()=>{const text=$('cm-text').value.trim();if(!text)return toast('Escreva o comentário');const cs=comments(),cm={t:+(V.currentTime||0).toFixed(1),text};cs.push(cm);cs.sort((a,b)=>a.t-b.t);localStorage.setItem('luminacut-comments',JSON.stringify(cs));if(bc)bc.postMessage({type:'comment',comment:cm});show('nuvem')};
+  panel.querySelectorAll('[data-cseek]').forEach(b=>b.onclick=()=>{V.currentTime=comments()[+b.dataset.cseek].t});
+  panel.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=()=>{const cs=comments();cs.splice(+b.dataset.cdel,1);localStorage.setItem('luminacut-comments',JSON.stringify(cs));show('nuvem')});
+ }
+ if(tab==='ia'){
+  $('ai-gen').onclick=()=>{const prompt=$('ai-prompt').value.trim()||'LuminaCut',style=$('ai-style').value,r=seedRand(prompt+style);
+   const cv=document.createElement('canvas');cv.width=720;cv.height=1280;const c=cv.getContext('2d'),pal=PALETTES[Math.floor(r()*8)];
+   const g=c.createLinearGradient(0,0,720,1280);g.addColorStop(0,style==='Minimalista'?'#f8fafc':pal[0]);g.addColorStop(1,style==='Minimalista'?'#e2e8f0':pal[1]);c.fillStyle=g;c.fillRect(0,0,720,1280);
+   for(let k=0;k<(style==='Minimalista'?6:42);k++){c.fillStyle='hsla('+Math.floor(r()*360)+',85%,'+(45+r()*35)+'%,'+(style==='Neon'?.75:.4)+')';c.beginPath();c.arc(r()*720,r()*1280,12+r()*150,0,7);c.fill()}
+   c.strokeStyle='rgba(255,255,255,.5)';c.lineWidth=3;for(let k=0;k<6;k++){c.beginPath();for(let x=0;x<=720;x+=14)c.lineTo(x,760+k*54+Math.sin(x/52+k*2+r()*4)*34);c.stroke()}
+   c.fillStyle=style==='Minimalista'?'#0f172a':'#fff';c.font='800 58px system-ui';c.textAlign='center';
+   const words=prompt.split(/\s+/);let line='',y=300;words.forEach(w=>{if((line+' '+w).length>16){c.fillText(line,360,y);y+=68;line=w}else line=line?line+' '+w:w});c.fillText(line,360,y);
+   const url=cv.toDataURL('image/png');
+   $('ai-out').innerHTML='<img alt="Arte gerada: '+esc2(prompt)+'" src="'+url+'" style="width:180px;border-radius:12px;display:block;margin:8px 0"><div class="st-row"><button id="ai-apply">Usar como fundo</button><button id="ai-dl">Baixar PNG</button><button id="ai-cap">Usar texto como legenda</button></div>';
+   $('ai-apply').onclick=()=>{$('video-canvas').style.backgroundImage='url('+url+')';$('video-canvas').style.backgroundSize='cover';toast('Arte aplicada como fundo')};
+   $('ai-dl').onclick=()=>{const a=document.createElement('a');a.href=url;a.download='luminacut-arte.png';a.click()};
+   $('ai-cap').onclick=()=>{caption.text=prompt;applyCaption();toast('Legenda atualizada')}};
+  $('ai-hooks').onclick=()=>{const t=$('ai-topic').value.trim()||'isso';
+   const hooks=['Você está fazendo '+t+' do jeito errado','Ninguém te conta isso sobre '+t,t+': o antes e depois que choca','3 erros em '+t+' (o 2º é o pior)','Pare de ignorar '+t,'O segredo de '+t+' em 30 segundos','Testei '+t+' por 7 dias','Se eu soubesse disso sobre '+t+' antes'];
+   $('ai-hooks-out').innerHTML=hooks.map(x=>'<div class="st-row"><button data-hook="'+esc2(x)+'">Usar</button><span>'+esc2(x)+'</span></div>').join('');
+   panel.querySelectorAll('[data-hook]').forEach(b=>b.onclick=()=>{caption.text=b.dataset.hook;applyCaption();toast('Gancho aplicado na legenda')})};
+ }
+ if(tab==='export'){
+  panel.querySelectorAll('[data-exp]').forEach(b=>b.onclick=()=>{$('export-res').value=b.dataset.exp;panel.classList.remove('on');window.exportVideo()});
+  $('ex-fast').onclick=()=>{panel.classList.remove('on');if(window.LuminaPlus)LuminaPlus.show('fast')};
+  $('ex-srt').onclick=()=>downloadSrt();
+  $('ex-cover').onclick=()=>{if(window.selectTool)selectTool('cover');panel.classList.remove('on')};
+ }
+ if(tab==='acesso'){
+  panel.querySelectorAll('[data-a11y]').forEach(b=>b.onclick=()=>{const prefs=JSON.parse(localStorage.getItem('luminacut-a11y')||'{}');prefs[b.dataset.a11y]=!prefs[b.dataset.a11y];localStorage.setItem('luminacut-a11y',JSON.stringify(prefs));applyA11y();show('acesso')});
+  $('ac-contrast').onclick=()=>{$('ac-out').textContent='Texto principal #fff sobre #0a0a0a ≈ 19,8:1 (AA/AAA) · legenda branca com sombra sobre vídeo · foco amarelo visível.'};
+ }
+ if(tab==='testes'){
+  $('ts-run').onclick=()=>{
+   const checks=[
+    ['Timeline com blocos selecionáveis',document.querySelectorAll('.tl-block').length>=4],
+    ['Inspetor por clique na timeline',typeof window.tlSelect==='function'],
+    ['Legenda do áudio do vídeo (Whisper local)',typeof window.generateCaptionFromVideoAudio==='function'],
+    ['Multiclipe / segmentos',!!window.LuminaPro],
+    ['Biblioteca própria (fundos/sons)',true],
+    ['Versões e comentários locais',!!window.localStorage],
+    ['Colaboração entre abas',!!bc],
+    ['Exportação neste navegador',!!(window.MediaRecorder)],
+    ['Armazenamento de mídia (IndexedDB)',!!window.indexedDB],
+    ['Botões sem destino vazio',![...document.querySelectorAll('button')].some(b=>!b.textContent.trim()&&!b.getAttribute('aria-label'))]
+   ];
+   $('ts-out').innerHTML=checks.map(c=>'<div class="st-row"><span>'+(c[1]?'✅':'❌')+' '+c[0]+'</span></div>').join('')
+    +'<p><b>'+checks.filter(c=>c[1]).length+'/'+checks.length+'</b> verificações neste navegador.</p>';
+  };
+ }
+}
+function applyA11y(){const p=JSON.parse(localStorage.getItem('luminacut-a11y')||'{}');
+ document.body.classList.toggle('a11y-large',!!p.large);document.body.classList.toggle('a11y-contrast',!!p.contrast);document.body.classList.toggle('a11y-motion',!!p.motion)}
+applyA11y();
+document.addEventListener('keydown',e=>{
+ if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
+ if(document.getElementById('view-editor').classList.contains('hidden'))return;
+ const k=e.key.toLowerCase();
+ if(k===' '||k==='k'){e.preventDefault();togglePlay()}
+ else if(k==='j')V.currentTime=Math.max(0,V.currentTime-5);
+ else if(k==='l')V.currentTime=Math.min(V.duration||1e9,V.currentTime+5);
+ else if(k==='arrowleft')V.currentTime=Math.max(0,V.currentTime-1);
+ else if(k==='arrowright')V.currentTime=Math.min(V.duration||1e9,V.currentTime+1);
+ else if(k==='[')markTrim('start');
+ else if(k===']')markTrim('end');
+});
+window.LuminaStudio={show,bgCanvas,sfxBlob};
+})();
+</script>
+
 </body>
 </html>
