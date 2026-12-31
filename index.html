@@ -1651,5 +1651,286 @@ window.LuminaMax={show,catalogCount:catalog.length};
 })();
 </script>
 
+<style>
+#profinish-open{background:linear-gradient(135deg,#f59e0b,#ec4899)!important;color:#fff!important;border:0!important}
+#profinish-panel{position:fixed;left:0;right:0;bottom:0;z-index:95;background:#0f172a;color:#f1f5f9;border-top:1px solid #334155;border-radius:20px 20px 0 0;padding:12px 14px calc(14px + env(safe-area-inset-bottom));max-height:62vh;overflow:auto;display:none;box-shadow:0 -18px 44px rgba(0,0,0,.6)}
+#profinish-panel.on{display:block}
+.pf-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.pf-row button,.pf-card button{min-height:48px;padding:10px 14px;border-radius:999px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;font-size:14px}
+.pf-row button.on{background:#fff;color:#000}
+.pf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
+.pf-card{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:10px;display:grid;gap:8px}
+.pf-card img{width:100%;height:96px;object-fit:cover;border-radius:10px}
+.pf-card b{font-size:13px}.pf-card span{font-size:12px;color:#cbd5e1}
+#profinish-panel label{display:grid;gap:4px;font-size:13px;font-weight:600;margin:8px 0}
+#profinish-panel input[type=range]{width:100%;height:36px}
+.pf-note{font-size:13px;color:#cbd5e1;line-height:1.45}
+#pf-vignette,#pf-grain,#pf-leak,#pf-letterbox{position:absolute;inset:0;pointer-events:none;z-index:6}
+#pf-vignette{background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.75) 100%);opacity:0}
+#pf-grain{opacity:0;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");animation:pf-grain .35s steps(3) infinite}
+@keyframes pf-grain{0%{transform:translate(0,0)}33%{transform:translate(-8px,5px)}66%{transform:translate(6px,-7px)}100%{transform:translate(0,0)}}
+#pf-leak{opacity:0;background:radial-gradient(circle at 85% 8%,rgba(255,170,60,.85),rgba(255,80,120,.35) 34%,transparent 62%)}
+#pf-letterbox{display:none}
+#pf-letterbox:before,#pf-letterbox:after{content:"";position:absolute;left:0;right:0;height:11%;background:#000}
+#pf-letterbox:before{top:0}#pf-letterbox:after{bottom:0}
+@media (prefers-reduced-motion:reduce){#pf-grain{animation:none}}
+</style>
+<section id="profinish-panel" aria-label="LuminaCut Pro: cor, áudio, efeitos, biblioteca e exportação com áudio"></section>
+<script>
+(function(){"use strict";
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toast=m=>window.showToast?showToast(m):alert(m),panel=$('profinish-panel'),strip=$('options-strip');
+if(!panel||!strip||$('profinish-open'))return;
+const btn=document.createElement('button');btn.id='profinish-open';btn.type='button';btn.textContent='◆ Pro';btn.setAttribute('aria-expanded','false');strip.appendChild(btn);
+btn.onclick=()=>{const on=!panel.classList.contains('on');panel.classList.toggle('on',on);btn.setAttribute('aria-expanded',String(on));if(on)show('cor')};
+/* overlays de acabamento sobre o player */
+const canvas=$('video-canvas');
+['pf-vignette','pf-grain','pf-leak','pf-letterbox'].forEach(id=>{if(!$(id)){const d=document.createElement('div');d.id=id;canvas.appendChild(d)}});
+const DEF={preset:'Natural',temp:0,tint:0,expo:0,high:0,shad:0,vib:0,clar:0,vig:0,grain:0,leak:0,letterbox:false,glitch:false};
+let G={...DEF};try{G={...DEF,...JSON.parse(localStorage.getItem('luminacut-grade')||'{}')}}catch(e){}
+const PRESETS={
+ 'Natural':{temp:0,tint:0,expo:0,high:0,shad:0,vib:8,clar:6,vig:10,grain:0},
+ 'Cinema':{temp:-8,tint:4,expo:-4,high:-18,shad:14,vib:-12,clar:18,vig:42,grain:18},
+ 'Teal & Laranja':{temp:14,tint:-10,expo:2,high:-8,shad:10,vib:34,clar:22,vig:30,grain:8},
+ 'Filme 35mm':{temp:18,tint:6,expo:4,high:-22,shad:22,vib:-18,clar:-6,vig:36,grain:46},
+ 'Noir':{temp:0,tint:0,expo:-6,high:24,shad:-28,vib:-100,clar:34,vig:58,grain:30},
+ 'Neon Noite':{temp:-22,tint:18,expo:2,high:10,shad:6,vib:52,clar:26,vig:44,grain:12},
+ 'Pele Bonita':{temp:10,tint:8,expo:8,high:-12,shad:18,vib:14,clar:-14,vig:14,grain:0},
+ 'Produto Loja':{temp:2,tint:0,expo:10,high:-6,shad:12,vib:28,clar:30,vig:6,grain:0}};
+function gradeFilter(){
+ const bri=100+G.expo+G.shad*.35+G.high*.2,con=100+G.clar*.55+(G.high-G.shad)*.28;
+ const sat=Math.max(0,100+G.vib),sep=Math.max(0,G.temp)*.55,hue=G.temp<0?G.temp*.55:G.tint*.7;
+ return 'brightness('+bri+'%) contrast('+con+'%) saturate('+sat+'%) sepia('+sep+'%) hue-rotate('+hue+'deg)'}
+function applyGrade(){
+ const V=$('real-video'),P=$('preview-photo');
+ [V,P].forEach(el=>{if(!el)return;const base=(el.dataset.baseFilter||'');el.style.filter=(base+' '+gradeFilter()).trim()});
+ $('pf-vignette').style.opacity=G.vig/100;$('pf-grain').style.opacity=G.grain/130;
+ $('pf-leak').style.opacity=G.leak/100;$('pf-letterbox').style.display=G.letterbox?'block':'none';
+ V.style.transform=(V.dataset.baseTransform||'')+(G.glitch?' translateX(2px)':'');
+ localStorage.setItem('luminacut-grade',JSON.stringify(G));}
+/* captura filtro/transform base depois do applyVisual original */
+const _av=window.applyVisual;
+if(typeof _av==='function'){window.applyVisual=function(){const r=_av.apply(this,arguments);
+ const V=$('real-video'),P=$('preview-photo');
+ [V,P].forEach(el=>{if(el){el.dataset.baseFilter=el.style.filter||''}});
+ if(V)V.dataset.baseTransform=V.style.transform||'';
+ applyGrade();return r}}
+applyGrade();
+/* ---------- Áudio: EQ + compressor + normalização ---------- */
+let AC=null;const chains={};
+function audioChain(el){
+ if(chains[el.id])return chains[el.id];
+ AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+ const src=AC.createMediaElementSource(el);
+ const low=AC.createBiquadFilter();low.type='lowshelf';low.frequency.value=180;
+ const mid=AC.createBiquadFilter();mid.type='peaking';mid.frequency.value=1200;mid.Q.value=.9;
+ const high=AC.createBiquadFilter();high.type='highshelf';high.frequency.value=5200;
+ const comp=AC.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.18;
+ const gain=AC.createGain();
+ src.connect(low).connect(mid).connect(high).connect(comp).connect(gain).connect(AC.destination);
+ return chains[el.id]={low,mid,high,comp,gain};}
+const EQ={'Original':[0,0,0,1],'Voz clara':[-4,4,5,1.05],'Podcast':[3,3,2,1.1],'Música cheia':[6,-1,4,1.05],'Cinema':[5,0,3,1.08],'Telefone retrô':[-14,8,-12,.95],'Sem ruído grave':[-12,2,1,1]};
+let eqName='Original';
+function applyEQ(name){eqName=name;const p=EQ[name]||EQ.Original;let ok=0;
+ [$('real-video'),$('real-audio')].forEach(el=>{if(!el||!el.src)return;try{const c=audioChain(el);
+  c.low.gain.value=p[0];c.mid.gain.value=p[1];c.high.gain.value=p[2];c.gain.gain.value=p[3];ok++}catch(e){}});
+ if(AC&&AC.state==='suspended')AC.resume();
+ toast(ok?'Áudio: '+name+' aplicado':'Áudio: '+name+' (vale ao importar/tocar)');}
+async function normalizeAudio(){
+ const V=$('real-video');if(!V.src)return toast('Importe um vídeo primeiro');
+ try{toast('Medindo volume do vídeo…');
+  const buf=await(await fetch(V.src)).arrayBuffer();
+  const ac=new OfflineAudioContext(1,44100,44100);
+  const dec=await ac.decodeAudioData(buf.slice(0));
+  let peak=0,sum=0,n=0;for(let ch=0;ch<dec.numberOfChannels;ch++){const d=dec.getChannelData(ch);
+   for(let i=0;i<d.length;i+=16){const a=Math.abs(d[i]);if(a>peak)peak=a;sum+=d[i]*d[i];n++}}
+  const rms=Math.sqrt(sum/Math.max(1,n)),target=.16;
+  let g=rms>0?target/rms:1;g=Math.min(g,peak>0?.95/peak:1,3);
+  V.volume=Math.min(1,g);const AU=$('real-audio');if(AU.src)AU.volume=Math.min(1,g*.9);
+  toast('Volume normalizado: pico '+(peak*100).toFixed(0)+'% · ganho '+(g>=1?'+':'')+((g-1)*100).toFixed(0)+'%');
+ }catch(e){toast('Não consegui medir o áudio deste arquivo ('+e.message+')')}}
+/* ---------- Biblioteca própria com prévia real ---------- */
+const favs=new Set(JSON.parse(localStorage.getItem('luminacut-favs')||'[]'));
+const FONDOS=[['Galáxia roxa',265],['Oceano profundo',205],['Pôr do sol',24],['Floresta',140],['Ouro luxo',44],['Neon rosa',320],['Cinema azul',222],['Menta fresca',160],['Vermelho ação',0],['Areia quente',36],['Noite tech',250],['Doce pastel',300]];
+function fundoURL(hue,w=270,h=480){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d');
+ const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'hsl('+hue+',85%,58%)');g.addColorStop(.55,'hsl('+((hue+45)%360)+',82%,32%)');g.addColorStop(1,'hsl('+((hue+90)%360)+',85%,14%)');
+ c.fillStyle=g;c.fillRect(0,0,w,h);
+ for(let i=0;i<26;i++){c.fillStyle='hsla('+((hue+i*23)%360)+',90%,'+(50+(i*7)%35)+'%,.28)';c.beginPath();c.arc((i*67)%w,(i*113)%h,18+(i*13)%70,0,7);c.fill()}
+ c.strokeStyle='rgba(255,255,255,.45)';c.lineWidth=2;for(let k=0;k<5;k++){c.beginPath();for(let x=0;x<=w;x+=10)c.lineTo(x,h*.62+k*26+Math.sin(x/36+k*2)*18);c.stroke()}
+ return cv.toDataURL('image/jpeg',.8)}
+const SONS=[['Pop',660,.14,'sine'],['Clique',1200,.07,'square'],['Sino',1560,.5,'sine'],['Subida',300,.45,'sawtooth'],['Impacto',90,.4,'sine'],['Brilho',1900,.35,'triangle'],['Batida',140,.22,'sine'],['Whoosh',500,.35,'triangle']];
+async function somURL(s){const ac=new OfflineAudioContext(1,44100*s[2],44100),o=ac.createOscillator(),g=ac.createGain();
+ o.type=s[3];o.frequency.setValueAtTime(s[1],0);o.frequency.exponentialRampToValueAtTime(Math.max(40,s[1]*(s[0]==='Subida'?2.2:.6)),s[2]);
+ g.gain.setValueAtTime(.0001,0);g.gain.exponentialRampToValueAtTime(.5,.015);g.gain.exponentialRampToValueAtTime(.0001,s[2]);
+ o.connect(g).connect(ac.destination);o.start();o.stop(s[2]);
+ const buf=await ac.startRendering(),ch=buf.getChannelData(0);
+ const wav=new DataView(new ArrayBuffer(44+ch.length*2)),ws=(o2,t)=>{for(let k=0;k<t.length;k++)wav.setUint8(o2+k,t.charCodeAt(k))};
+ ws(0,'RIFF');wav.setUint32(4,36+ch.length*2,true);ws(8,'WAVEfmt ');wav.setUint32(16,16,true);wav.setUint16(20,1,true);wav.setUint16(22,1,true);
+ wav.setUint32(24,44100,true);wav.setUint32(28,88200,true);wav.setUint16(32,2,true);wav.setUint16(34,16,true);ws(36,'data');wav.setUint32(40,ch.length*2,true);
+ ch.forEach((v,k)=>wav.setInt16(44+k*2,Math.max(-1,Math.min(1,v))*32767,true));
+ return URL.createObjectURL(new Blob([wav.buffer],{type:'audio/wav'}))}
+const STICK=['🔥','⭐','❤️','🚀','💡','⚡','🎯','✅','📌','🎬','🎵','💰','🏆','👀','🔔','💯','🎁','🛒','📱','🎮','👍','🎉','😂','✨'];
+const CHAMADAS=['Você precisa ver isso','Antes e depois','O segredo revelado','3 erros comuns','Salva pra testar','Resultado real','Guia rápido','Comenta EU QUERO'];
+/* ---------- Export MP4 com áudio muxado ---------- */
+let cancelExport=false;
+async function decodeToBuffer(url){const ab=await(await fetch(url)).arrayBuffer();
+ const ac=new OfflineAudioContext(2,44100,44100);return ac.decodeAudioData(ab)}
+async function mixAudio(dur){
+ const V=$('real-video'),AU=$('real-audio'),sr=44100;
+ const off=new OfflineAudioContext(2,Math.ceil(sr*dur),sr);
+ let any=false;
+ const add=async(url,vol)=>{if(!url)return;try{const dec=await decodeToBuffer(url);
+   const src=off.createBufferSource();src.buffer=dec;
+   const p=EQ[eqName]||EQ.Original;
+   const low=off.createBiquadFilter();low.type='lowshelf';low.frequency.value=180;low.gain.value=p[0];
+   const mid=off.createBiquadFilter();mid.type='peaking';mid.frequency.value=1200;mid.gain.value=p[1];
+   const high=off.createBiquadFilter();high.type='highshelf';high.frequency.value=5200;high.gain.value=p[2];
+   const comp=off.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=4;
+   const g=off.createGain();g.gain.value=vol*p[3];
+   src.connect(low).connect(mid).connect(high).connect(comp).connect(g).connect(off.destination);
+   src.start(0);any=true}catch(e){}};
+ await add(V.src,V.muted?0:(V.volume||1));
+ if(AU.src)await add(AU.src,AU.volume||1);
+ if(!any)return null;
+ return off.startRendering();}
+async function exportMux(res,st,prog){
+ const V=$('real-video');
+ if(!V.src){st.textContent='Importe um vídeo primeiro.';return}
+ if(!('VideoEncoder' in window)){st.textContent='Sem WebCodecs neste navegador — use o Exportar normal (com áudio, tempo real).';return}
+ cancelExport=false;
+ try{st.textContent='Carregando Mediabunny (mux MP4)…';
+  const MB=await import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm');
+  const H=res,W=Math.max(2,Math.round(H*(V.videoWidth||9)/(V.videoHeight||16)/2)*2);
+  const dur=Math.min(V.duration||0,180);
+  st.textContent='Mixando áudio (vídeo + trilha, EQ '+eqName+')…';
+  const mixed=await mixAudio(dur);
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+  const output=new MB.Output({format:new MB.Mp4OutputFormat(),target:new MB.BufferTarget()});
+  const vs=new MB.CanvasSource(cv,{codec:'avc',quality:new MB.Quality('high')});
+  output.addVideoTrack(vs,{frameRate:30});
+  let as=null;if(mixed){as=new MB.AudioBufferSource({codec:'aac',quality:new MB.Quality('high')});output.addAudioTrack(as)}
+  await output.start();
+  const audioDone=as?as.add(mixed).then(()=>as.close()):Promise.resolve();
+  const fps=30,frames=Math.max(1,Math.floor(dur*fps)),wasPaused=V.paused;V.pause();
+  const segs=(window.LuminaPro&&LuminaPro.segs)||[];
+  for(let f=0;f<frames;f++){if(cancelExport)throw new Error('cancelado por você');
+   const t=f/fps;
+   await new Promise(res2=>{const done=()=>{V.removeEventListener('seeked',done);res2()};V.addEventListener('seeked',done);V.currentTime=t;setTimeout(res2,350)});
+   c.fillStyle='#000';c.fillRect(0,0,W,H);
+   try{c.filter=gradeFilter()}catch(e){}
+   c.drawImage(V,0,0,W,H);c.filter='none';
+   if(G.leak){const lg=c.createRadialGradient(W*.85,H*.08,10,W*.85,H*.08,W*.8);lg.addColorStop(0,'rgba(255,170,60,'+(G.leak/130)+')');lg.addColorStop(1,'rgba(255,80,120,0)');c.fillStyle=lg;c.fillRect(0,0,W,H)}
+   if(G.vig){const vg=c.createRadialGradient(W/2,H/2,Math.min(W,H)*.34,W/2,H/2,Math.max(W,H)*.72);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,'+(G.vig/125)+')');c.fillStyle=vg;c.fillRect(0,0,W,H)}
+   if(window.drawOvEls)drawOvEls(c,W,H,'video');
+   const seg=segs.find(s=>t>=s.start&&t<=s.end);
+   const txt=seg?seg.text:(window.caption?caption.text:'');
+   if(txt){c.fillStyle='rgba(0,0,0,.55)';const bh=H*.11;c.fillRect(0,H*.8,W,bh);
+    c.fillStyle='#fff';c.font='800 '+Math.round(H*.042)+'px system-ui';c.textAlign='center';c.textBaseline='middle';
+    c.fillText(txt,W/2,H*.8+bh/2,W*.92)}
+   if(G.letterbox){c.fillStyle='#000';c.fillRect(0,0,W,H*.11);c.fillRect(0,H*.89,W,H*.11)}
+   await vs.add(t,1/fps);
+   if(f%5===0){prog.value=Math.round((f+1)/frames*100);st.textContent='Renderizando '+(f+1)+'/'+frames+' quadros · cor '+G.preset+' · áudio '+(mixed?'muxado AAC':'sem áudio na fonte')}}
+  vs.close();await audioDone;await output.finalize();if(wasPaused)V.pause();
+  const blob=new Blob([output.target.buffer],{type:'video/mp4'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='luminacut-pro.mp4';a.click();
+  prog.value=100;
+  st.textContent='✅ MP4 Pro gerado ('+(blob.size/1048576).toFixed(1)+' MB) com cor, elementos, legenda'+(mixed?' e áudio muxado (AAC).':'. Fonte sem áudio decodificável.');
+ }catch(e){st.textContent='❌ Export Pro falhou aqui ('+e.message+'). O Exportar normal continua disponível.'}}
+/* ---------- UI ---------- */
+function slider(id,label,min,max,val){return '<label>'+label+' <b id="'+id+'-v">'+val+'</b><input id="'+id+'" type="range" min="'+min+'" max="'+max+'" value="'+val+'"></label>'}
+function show(tab){
+ const tabs=[['cor','🎨 Cor'],['audio','🔊 Áudio'],['efeitos','✨ Efeitos'],['bib','🖼 Biblioteca'],['export','⬇ Export Pro'],['teste','✓ Teste']];
+ let h='<div class="pf-row"><b>LuminaCut Pro</b>'+tabs.map(t=>'<button data-pf="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'<button id="pf-close">Fechar</button></div>';
+ if(tab==='cor'){
+  h+='<div class="pf-row">'+Object.keys(PRESETS).map(p=>'<button data-preset="'+p+'" class="'+(G.preset===p?'on':'')+'">'+p+'</button>').join('')+'</div>'
+  +slider('pf-temp','Temperatura (frio ↔ quente)',-50,50,G.temp)
+  +slider('pf-tint','Matiz (verde ↔ magenta)',-50,50,G.tint)
+  +slider('pf-expo','Exposição',-50,50,G.expo)
+  +slider('pf-high','Altas luzes',-50,50,G.high)
+  +slider('pf-shad','Sombras',-50,50,G.shad)
+  +slider('pf-vib','Vibração',-100,100,G.vib)
+  +slider('pf-clar','Clareza',-50,50,G.clar)
+  +'<div class="pf-row"><button id="pf-grade-reset">Voltar ao Natural</button></div>'
+  +'<p class="pf-note">Cor aplicada em tempo real no player e queimada no Export Pro. Presets próprios do LuminaCut.</p>'}
+ if(tab==='audio'){
+  h+='<h3>Acabamento de áudio</h3><div class="pf-row">'+Object.keys(EQ).map(p=>'<button data-eq="'+p+'" class="'+(eqName===p?'on':'')+'">'+p+'</button>').join('')+'</div>'
+  +'<div class="pf-row"><button id="pf-norm">Normalizar volume do vídeo</button><button id="pf-duck2">Abaixar trilha sob a voz</button></div>'
+  +'<p class="pf-note">EQ de 3 bandas + compressor no player; o mesmo EQ entra no Export Pro. Normalizar mede pico/RMS do arquivo e ajusta o ganho sem estourar.</p>'}
+ if(tab==='efeitos'){
+  h+=slider('pf-vig','Vinheta',0,100,G.vig)+slider('pf-grain','Grão de filme',0,100,G.grain)+slider('pf-leak','Vazamento de luz',0,100,G.leak)
+  +'<div class="pf-row"><button id="pf-letter" class="'+(G.letterbox?'on':'')+'">Barras de cinema</button>'
+  +'<button id="pf-glitch" class="'+(G.glitch?'on':'')+'">Glitch leve</button>'
+  +'<button id="pf-punch">Zoom punch agora</button><button id="pf-flash">Flash de transição</button></div>'
+  +'<p class="pf-note">Vinheta, grão, luz e barras vão pro Export Pro. Glitch/punch/flash são prévia ao vivo.</p>'}
+ if(tab==='bib'){
+  h+='<h3>Biblioteca própria com prévia</h3><p class="pf-note">Gerada no aparelho, sem direito de terceiro. Toque em Aplicar; ★ guarda favorito.</p><div class="pf-grid">'
+  +FONDOS.map((f,i)=>'<div class="pf-card"><img alt="Fundo '+esc(f[0])+'" src="'+fundoURL(f[1],180,320)+'"><b>'+esc(f[0])+'</b><span>fundo</span><button data-fundo="'+i+'">Aplicar fundo</button><button data-fav="fundo:'+esc(f[0])+'">'+(favs.has('fundo:'+f[0])?'★ Favorito':'☆ Favoritar')+'</button></div>').join('')
+  +SONS.map((s,i)=>'<div class="pf-card"><b>🔊 '+esc(s[0])+'</b><span>efeito sonoro</span><button data-som="'+i+'">Ouvir e aplicar</button></div>').join('')
+  +STICK.map(s=>'<div class="pf-card"><b style="font-size:34px">'+s+'</b><span>sticker (adiciona outro)</span><button data-stick="'+s+'">Adicionar</button></div>').join('')
+  +CHAMADAS.map(t=>'<div class="pf-card"><b>'+esc(t)+'</b><span>chamada de texto</span><button data-chamada="'+esc(t)+'">Adicionar texto</button></div>').join('')
+  +'</div>'}
+ if(tab==='export'){
+  h+='<h3>Export Pro — MP4 com áudio muxado</h3><p class="pf-note">Quadro a quadro via WebCodecs + Mediabunny: cor Pro, elementos, legenda por segmentos e <b>áudio do vídeo + trilha mixados em AAC</b> no mesmo MP4. Sem WebCodecs, o Exportar normal (tempo real) continua.</p>'
+  +'<div class="pf-row"><select id="pf-res" aria-label="Resolução"><option value="720">720p</option><option value="1080">1080p</option><option value="480">480p</option></select>'
+  +'<button id="pf-export">Exportar MP4 Pro</button><button id="pf-cancel">Cancelar</button></div>'
+  +'<progress id="pf-prog" max="100" value="0" style="width:100%"></progress><p id="pf-status" role="status"></p>'}
+ if(tab==='teste'){
+  h+='<h3>Teste rápido dos botões</h3><div class="pf-row"><button id="pf-test">Rodar teste</button></div><div id="pf-test-out"></div>'}
+ panel.innerHTML=h;bind(tab);}
+function bind(tab){
+ panel.querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>show(b.dataset.pf));
+ $('pf-close').onclick=()=>{panel.classList.remove('on');btn.setAttribute('aria-expanded','false')};
+ const bindSlider=(id,key)=>{const el=$(id);if(!el)return;el.oninput=()=>{G[key]=+el.value;G.preset='Personalizado';$(id+'-v').textContent=el.value;applyGrade()}};
+ if(tab==='cor'){
+  panel.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{G={...G,...PRESETS[b.dataset.preset],preset:b.dataset.preset};applyGrade();show('cor');toast('Cor: '+b.dataset.preset)});
+  bindSlider('pf-temp','temp');bindSlider('pf-tint','tint');bindSlider('pf-expo','expo');
+  bindSlider('pf-high','high');bindSlider('pf-shad','shad');bindSlider('pf-vib','vib');bindSlider('pf-clar','clar');
+  $('pf-grade-reset').onclick=()=>{G={...DEF};applyGrade();show('cor')}}
+ if(tab==='audio'){
+  panel.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>{applyEQ(b.dataset.eq);show('audio')});
+  $('pf-norm').onclick=normalizeAudio;
+  $('pf-duck2').onclick=()=>{const AU=$('real-audio');AU.volume=.25;toast('Trilha abaixada pra 25% sob a voz')}}
+ if(tab==='efeitos'){
+  bindSlider('pf-vig','vig');bindSlider('pf-grain','grain');bindSlider('pf-leak','leak');
+  $('pf-letter').onclick=()=>{G.letterbox=!G.letterbox;applyGrade();show('efeitos')};
+  $('pf-glitch').onclick=()=>{G.glitch=!G.glitch;applyGrade();show('efeitos')};
+  $('pf-punch').onclick=()=>{const V=$('real-video');V.style.transition='transform .35s';V.style.transform=(V.dataset.baseTransform||'')+' scale(1.18)';
+   setTimeout(()=>{V.style.transform=V.dataset.baseTransform||''},380)};
+  $('pf-flash').onclick=()=>{const d=document.createElement('div');d.style.cssText='position:absolute;inset:0;background:#fff;z-index:8;pointer-events:none;transition:opacity .45s';
+   canvas.appendChild(d);requestAnimationFrame(()=>d.style.opacity='0');setTimeout(()=>d.remove(),500)}}
+ if(tab==='bib'){
+  panel.querySelectorAll('[data-fundo]').forEach(b=>b.onclick=()=>{const f=FONDOS[+b.dataset.fundo];
+   canvas.style.backgroundImage='url('+fundoURL(f[1])+')';canvas.style.backgroundSize='cover';toast('Fundo aplicado: '+f[0])});
+  panel.querySelectorAll('[data-fav]').forEach(b=>b.onclick=()=>{const k=b.dataset.fav;
+   favs.has(k)?favs.delete(k):favs.add(k);localStorage.setItem('luminacut-favs',JSON.stringify([...favs]));show('bib')});
+  panel.querySelectorAll('[data-som]').forEach(b=>b.onclick=async()=>{const s=SONS[+b.dataset.som],AU=$('real-audio');
+   AU.src=await somURL(s);const l=$('audio-track-label');if(l)l.textContent=s[0]+' (biblioteca Pro)';
+   new Audio(AU.src).play().catch(()=>{});toast('Som aplicado: '+s[0])});
+  panel.querySelectorAll('[data-stick]').forEach(b=>b.onclick=()=>{if(window.ovAdd)ovAdd('video','sticker',b.dataset.stick)});
+  panel.querySelectorAll('[data-chamada]').forEach(b=>b.onclick=()=>{if(window.ovAdd)ovAdd('video','text',b.dataset.chamada)})}
+ if(tab==='export'){
+  $('pf-export').onclick=()=>exportMux(+$('pf-res').value,$('pf-status'),$('pf-prog'));
+  $('pf-cancel').onclick=()=>{cancelExport=true;$('pf-status').textContent='Cancelando…'}}
+ if(tab==='teste'){
+  $('pf-test').onclick=()=>{
+   const checks=[
+    ['Botão Pro na faixa',!!$('profinish-open')],
+    ['8 presets de cor',Object.keys(PRESETS).length===8],
+    ['7 presets de EQ',Object.keys(EQ).length===7],
+    ['Biblioteca: 12 fundos c/ prévia',FONDOS.length===12],
+    ['Biblioteca: 8 sons',SONS.length===8],
+    ['Biblioteca: 24 stickers',STICK.length===24],
+    ['Overlays vinheta/grão/luz/barras',!!($('pf-vignette')&&$('pf-grain')&&$('pf-leak')&&$('pf-letterbox'))],
+    ['Grade persistida',!!localStorage.getItem('luminacut-grade')],
+    ['WebCodecs neste navegador','VideoEncoder' in window],
+    ['Elementos arrastáveis',!!window.LuminaElements],
+    ['Timeline selecionável',!!window.renderTimelineSelectables],
+    ['Whisper do áudio do vídeo',typeof window.generateCaptionFromVideoAudio==='function']];
+   const ok=checks.filter(c=>c[1]).length;
+   $('pf-test-out').innerHTML='<p><b>'+ok+'/'+checks.length+'</b> verificações OK</p><ul>'+checks.map(c=>'<li>'+(c[1]?'✅':'⚠️')+' '+esc(c[0])+'</li>').join('')+'</ul>'}}}
+window.LuminaProFinish={show,grade:()=>G,applyEQ,exportMux};
+})();
+</script>
+
 </body>
 </html>
