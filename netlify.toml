@@ -1,0 +1,15 @@
+# Segurança (OWASP, 01/01/2027): arquivo interno fora do ar.
+[build]
+  publish = "."
+
+[[redirects]]
+  from = "/*.md"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/tests/*"
+  to = "/index.html"
+  status = 404
+  force = true
