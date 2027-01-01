@@ -2136,7 +2136,7 @@ function cropped(){const c=photo.crop;return c&&(c.x>0.001||c.y>0.001||c.w<0.999
 window.applyPhoto=function(){defaults();
  img.style.filter=photoFilter();
  const sc=1+Math.abs(photo.straighten)/90;
- const tr='rotate('+(photo.rot+photo.straighten)+'deg) scaleX('+photo.flip+') scale('+sc+')';
+ const tr=(currentPhotoTool==='crop'&&document.getElementById('gp-crop')?.style.display==='block')?'scaleX('+photo.flip+')':'rotate('+(photo.rot+photo.straighten)+'deg) scaleX('+photo.flip+') scale('+sc+')';
  if(cropped()&&currentPhotoTool!=='crop'){const c=photo.crop;
   img.style.position='absolute';img.style.maxWidth='none';img.style.maxHeight='none';
   img.style.width=(100/c.w)+'%';img.style.height=(100/c.h)+'%';img.style.objectFit='fill';
@@ -2153,7 +2153,11 @@ window.applyPhoto=function(){defaults();
  }else{blurBg.style.display='none';img.style.webkitMaskImage='';img.style.maskImage=''}
  vig.style.display=photo.vignette>0?'block':'none';
  vig.style.background='radial-gradient(ellipse at center,transparent '+(72-photo.vignette*.45)+'%,rgba(0,0,0,'+(photo.vignette/115)+') 100%)';
+ const inCrop=currentPhotoTool==='crop'&&cropEl.style.display==='block';
+ if(inCrop){blurBg.style.display='none';img.style.webkitMaskImage='';img.style.maskImage='';vig.style.display='none';frameEl.style.display='none';collageEl.style.display='none';markup.style.display='none';const ow=$('photo-elements');if(ow)ow.style.visibility='hidden'}
+ else{const ow=$('photo-elements');if(ow)ow.style.visibility=''}
  renderCollage();renderFrame();drawMarkup();
+ if(inCrop){frameEl.style.display='none';collageEl.style.display='none';markup.style.display='none'}
  const tx=$('photo-text');if(tx){tx.textContent=photo.text;tx.style.color=photo.textColor;tx.style.fontSize=photo.textSize+'px'}
  const st=$('photo-sticker');if(st)st.textContent=photo.sticker;
  if(currentPhotoTool==='crop')requestAnimationFrame(layoutCrop)};
@@ -2187,11 +2191,12 @@ collageInput.onchange=()=>{const fs=[...collageInput.files];if(!fs.length)return
  collageSel=Math.min(collageSel+fs.length,(LAYOUTS[photo.collageLayout]?.n||2)-1);
  photo.collageOn=true;applyPhoto();showToast(fs.length+' foto(s) na colagem')};
 /* ---------- janela de corte (galeria/Google Fotos) ---------- */
-let cropTmp=null,cropRatio=0; /* 0=livre, senão largura/altura */
+let cropTmp=null,cropRatio=0,cropSnap=null;
+function clampCrop(c){c.w=Math.min(1,Math.max(.08,c.w));c.h=Math.min(1,Math.max(.08,c.h));c.x=Math.min(1-c.w,Math.max(0,c.x));c.y=Math.min(1-c.h,Math.max(0,c.y));return c} /* 0=livre, senão largura/altura */
 function imgRect(){const fr=frame.getBoundingClientRect(),ir=img.getBoundingClientRect();
  return{x:ir.left-fr.left,y:ir.top-fr.top,w:ir.width,h:ir.height}}
 function openCrop(){if(!img.src||!img.naturalWidth){showToast('Importe uma foto primeiro');$('photo-input').click();return}
- cropTmp={...photo.crop};cropEl.style.display='block';
+ cropTmp=clampCrop({...photo.crop});cropSnap={crop:{...photo.crop},ratio:photo.ratio,rot:photo.rot,flip:photo.flip,straighten:photo.straighten};cropEl.style.display='block';
  cropEl.innerHTML='<div class="dim" data-d="t"></div><div class="dim" data-d="b"></div><div class="dim" data-d="l"></div><div class="dim" data-d="r"></div>'+
  '<div id="gp-crop-box" role="group" aria-label="Área de corte — arraste para mover, alças para redimensionar">'+
  [33.33,66.66].map(p=>'<span class="grid" style="left:'+p+'%;top:0;width:1px;height:100%"></span><span class="grid" style="top:'+p+'%;left:0;height:1px;width:100%"></span>').join('')+
@@ -2200,8 +2205,8 @@ function openCrop(){if(!img.src||!img.naturalWidth){showToast('Importe uma foto 
  cropEl.querySelectorAll('.gp-h').forEach(h=>{h.style.left=pos[h.dataset.h][0]+'%';h.style.top=pos[h.dataset.h][1]+'%';
   h.addEventListener('pointerdown',e=>cropDrag(e,h.dataset.h))});
  $('gp-crop-box').addEventListener('pointerdown',e=>{if(!e.target.dataset.h)cropDrag(e,'move')});
- requestAnimationFrame(layoutCrop)}
-function closeCrop(){cropEl.style.display='none';cropEl.innerHTML='';cropTmp=null}
+ requestAnimationFrame(()=>requestAnimationFrame(layoutCrop));setTimeout(layoutCrop,80)}
+function closeCrop(){cropEl.style.display='none';cropEl.innerHTML='';cropTmp=null;cropSnap=null;const ow=$('photo-elements');if(ow)ow.style.visibility=''}
 function layoutCrop(){if(!cropTmp||cropEl.style.display==='none')return;
  const r=imgRect();cropEl.style.left=r.x+'px';cropEl.style.top=r.y+'px';cropEl.style.width=r.w+'px';cropEl.style.height=r.h+'px';
  const c=cropTmp,box=$('gp-crop-box');if(!box)return;
@@ -2223,7 +2228,7 @@ function cropDrag(e,mode){e.preventDefault();e.stopPropagation();
     if(mode.includes('n'))y1=y2-h;else y2=y1+h;
     if(y1<0){y1=0;y2=h} if(y2>1){y2=1;y1=1-h;if(y1<0){y1=0;h=1;w=h*cropRatio/nat;if(mode.includes('w'))x1=x2-w;else x2=x1+w}}}
    c={x:x1,y:y1,w:x2-x1,h:y2-y1}}
-  cropTmp=c;layoutCrop()};
+  cropTmp=clampCrop(c);layoutCrop()};
  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};
  addEventListener('pointermove',mv);addEventListener('pointerup',up)}
 function setCropRatio(r,label){cropRatio=r;if(!cropTmp)return;
@@ -2231,12 +2236,20 @@ function setCropRatio(r,label){cropRatio=r;if(!cropTmp)return;
   if(h>1){h=1;w=h*r/nat} cropTmp.w=w;cropTmp.h=h;
   cropTmp.x=Math.min(cropTmp.x,1-w);cropTmp.y=Math.min(cropTmp.y,1-h)}
  layoutCrop();showToast('Proporção '+(label||'livre'))}
-function applyCrop(){if(!cropTmp)return;photo.crop={...cropTmp};
- const a=(cropTmp.w*img.naturalWidth)/(cropTmp.h*img.naturalHeight);
- photo.ratio=a.toFixed(4)+'/1';closeCrop();applyPhoto();showToast('Corte aplicado')}
+function applyCrop(){if(!cropTmp)return;const old={...photo.crop},nc={...cropTmp};
+ const mapX=p=>(old.x+p/100*old.w-nc.x)/nc.w*100,mapY=p=>(old.y+p/100*old.h-nc.y)/nc.h*100;
+ strokes.forEach(st=>{st.pts=st.pts.map(pt=>[mapX(pt[0]*100)/100,mapY(pt[1]*100)/100]).filter(pt=>pt[0]>=-.05&&pt[0]<=1.05&&pt[1]>=-.05&&pt[1]<=1.05)});
+ strokes=strokes.filter(st=>st.pts.length);
+ if(window.LuminaElements){const els=LuminaElements.stores.photo.els;els.forEach(el=>{el.x=mapX(el.x);el.y=mapY(el.y);el.size=Math.max(12,Math.min(220,el.size*old.w/nc.w))});
+  LuminaElements.stores.photo.els=els.filter(el=>el.x>-10&&el.x<110&&el.y>-10&&el.y<110);LuminaElements.render('photo')}
+ photo.crop=nc;
+ const a=(nc.w*img.naturalWidth)/(nc.h*img.naturalHeight);
+ photo.ratio=a.toFixed(4)+'/1';closeCrop();applyPhoto();showToast('Corte aplicado — filtros, ajustes e elementos mantidos')}
 window.gpCrop={open:openCrop,apply:applyCrop,ratio:setCropRatio,
+ rotate(d){if(!cropTmp)return;const c=cropTmp;cropTmp=d>0?{x:1-c.y-c.h,y:c.x,w:c.h,h:c.w}:{x:c.y,y:1-c.x-c.w,w:c.h,h:c.w};photo.rot=(photo.rot+d*90+360)%360;layoutCrop();applyPhoto()},
+ flip(){if(cropTmp)cropTmp.x=1-cropTmp.x-cropTmp.w;photo.flip*=-1;layoutCrop();applyPhoto()},
  reset(){cropTmp={x:0,y:0,w:1,h:1};photo.straighten=0;layoutCrop();applyPhoto()},
- cancel(){closeCrop();selectPhotoTool('adjust')}};
+ cancel(){if(cropSnap){photo.crop={...cropSnap.crop};photo.ratio=cropSnap.ratio;photo.rot=cropSnap.rot;photo.flip=cropSnap.flip;photo.straighten=cropSnap.straighten}closeCrop();applyPhoto();selectPhotoTool('adjust')}};
 addEventListener('resize',()=>{layoutCrop();sizeMarkup()});
 /* ---------- marcar/desenhar + borracha mágica local ---------- */
 function sizeMarkup(){const r=frame.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);
@@ -2319,9 +2332,9 @@ function panel(tool){const t=$('photo-panel-title'),b=$('photo-panel-body');defa
   [['Livre',0],['Original',-1],['1:1',1],['4:5',4/5],['3:4',3/4],['9:16',9/16],['16:9',16/9],['3:2',3/2]]
   .map(r=>'<button class="sheet-chip" onclick="gpCrop.ratio('+(r[1]===-1?'imgNat()':r[1])+',\''+r[0]+'\')">'+r[0]+'</button>').join('')+
   '</div>'+range('Endireitar (°)',-45,45,photo.straighten,'photo.straighten=+this.value;applyPhoto()',0.5)+
-  '<div class="row"><button class="sheet-chip" onclick="photo.rot=(photo.rot-90+360)%360;applyPhoto()">⟲ Girar</button>'+
-  '<button class="sheet-chip" onclick="photo.rot=(photo.rot+90)%360;applyPhoto()">⟳ Girar</button>'+
-  '<button class="sheet-chip" onclick="photo.flip*=-1;applyPhoto()">Espelhar</button>'+
+  '<div class="row"><button class="sheet-chip" onclick="gpCrop.rotate(-1)">⟲ Girar</button>'+
+  '<button class="sheet-chip" onclick="gpCrop.rotate(1)">⟳ Girar</button>'+
+  '<button class="sheet-chip" onclick="gpCrop.flip()">Espelhar</button>'+
   '<button class="sheet-chip" onclick="gpCrop.reset()">Redefinir</button></div>'+
   '<p class="sheet-note" id="gp-crop-info">Arraste as alças brancas; grade de terços igual à galeria.</p>'+
   '<div class="row"><button class="sheet-chip on" onclick="gpCrop.apply()">Aplicar corte</button>'+
