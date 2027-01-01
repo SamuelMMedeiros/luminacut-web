@@ -1525,9 +1525,37 @@ const btn=document.createElement('button');btn.id='max-open';btn.type='button';b
 btn.onclick=()=>{const on=!panel.classList.contains('on')||panel.dataset.max!=='1';panel.classList.toggle('on',on);panel.dataset.max=on?'1':'';btn.setAttribute('aria-expanded',String(on));if(on)show('nuvem')};
 function seed(s){let x=2166136261;for(const ch of String(s)){x^=ch.charCodeAt(0);x=Math.imul(x,16777619)}return()=>{x=Math.imul(x^ (x>>>15),2246822519);x^=x>>>13;return(x>>>0)/4294967296}}
 const cfg=()=>{try{return JSON.parse(localStorage.getItem('luminacut-cloud')||'{}')}catch(e){return{}}};
-const SQL=`create table if not exists public.luminacut_projects(code text primary key,state jsonb not null,updated_at timestamptz default now());
+const SQL=`-- LuminaCut nuvem segura: o codigo e a senha e o banco guarda SO o hash.
+-- anon NAO acessa a tabela direto (sem policy permissiva); so via RPC.
+create table if not exists public.luminacut_projects(code_hash text primary key,state jsonb not null,updated_at timestamptz default now());
+alter table public.luminacut_projects add column if not exists code_hash text;
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='luminacut_projects' and column_name='code') then
+    update public.luminacut_projects set code_hash=encode(sha256(convert_to(code,'UTF8')),'hex') where code_hash is null;
+    alter table public.luminacut_projects drop column code;
+  end if;
+end $$;
+drop policy if exists "luminacut anon rw" on public.luminacut_projects;
 alter table public.luminacut_projects enable row level security;
-create policy "luminacut anon rw" on public.luminacut_projects for all to anon using(true) with check(true);`;
+revoke all on public.luminacut_projects from anon, authenticated;
+create or replace function public.luminacut_push(p_code text,p_state jsonb)
+returns timestamptz language plpgsql security definer set search_path=public as $$
+begin
+  if p_code is null or length(p_code)<16 then raise exception 'codigo curto: use 16+ caracteres'; end if;
+  insert into public.luminacut_projects(code_hash,state,updated_at)
+  values(encode(sha256(convert_to(p_code,'UTF8')),'hex'),p_state,now())
+  on conflict(code_hash) do update set state=excluded.state,updated_at=now();
+  return now();
+end $$;
+create or replace function public.luminacut_pull(p_code text)
+returns jsonb language sql security definer set search_path=public as $$
+  select state from public.luminacut_projects
+  where code_hash=encode(sha256(convert_to(p_code,'UTF8')),'hex')
+$$;
+revoke all on function public.luminacut_push(text,jsonb) from public;
+revoke all on function public.luminacut_pull(text) from public;
+grant execute on function public.luminacut_push(text,jsonb) to anon;
+grant execute on function public.luminacut_pull(text) to anon;`;
 async function cloudReq(method,path,body){const c=cfg();if(!c.url||!c.key)throw new Error('Configure URL e chave anon (pública) do Supabase');
  const r=await fetch(c.url.replace(/\/$/,'')+'/rest/v1/'+path,{method,headers:{apikey:c.key,Authorization:'Bearer '+c.key,'Content-Type':'application/json',Prefer:'return=representation,resolution=merge-duplicates'},body:body?JSON.stringify(body):undefined});
  const t=await r.text();if(!r.ok)throw new Error(r.status+': '+t.slice(0,180));return t?JSON.parse(t):null}
@@ -1554,7 +1582,7 @@ function show(tab){
  const tabs=[['nuvem','☁ Nuvem real'],['bib','Biblioteca '+catalog.length],['ia','IA generativa+'],['webcodecs','Export WebCodecs']];
  let h='<div class="st-row"><b>LuminaCut Max</b>'+tabs.map(t=>'<button data-mx="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'<button id="mx-close">Fechar</button></div>';
  if(tab==='nuvem'){const c=cfg();
-  h+='<h3>Nuvem/colaboração via Supabase (seu projeto, sem custo novo)</h3><p>Projeto universal já preenchido. Cole a chave <b>anon/pública</b> (nunca a service_role) e rode o SQL 1 vez no Supabase. O <b>código do projeto é a senha</b>: quem tem o código lê/grava — use código longo e não compartilhe publicamente. Vídeo não sobe; sobe a edição/legendas/elementos.</p>'
+  h+='<h3>Nuvem/colaboração via Supabase (seu projeto, sem custo novo)</h3><p>Projeto universal já preenchido. Cole a chave <b>anon/pública</b> (nunca a service_role) e rode o SQL 1 vez no Supabase. O <b>código do projeto é a senha</b>: o banco guarda só o <b>hash</b> dele e a chave anon <b>não acessa a tabela direto</b> (só funções RPC com o código). Quem tem o código lê/grava — gere um código longo e não compartilhe publicamente. Se você rodou o SQL antigo (policy permissiva), rode o novo: ele remove a policy e migra os códigos para hash. Vídeo não sobe; sobe a edição/legendas/elementos.</p>'
   +'<div class="st-row"><input id="cl-url" value="'+esc(c.url||'https://kkuvvekrkkmmidrapdsc.supabase.co')+'" style="flex:2" aria-label="URL Supabase"><input id="cl-key" type="password" value="'+esc(c.key||'')+'" placeholder="Chave anon pública" style="flex:2" aria-label="Chave anon"></div>'
   +'<div class="st-row"><input id="cl-code" value="'+esc(c.code||'')+'" placeholder="Código secreto do projeto (ex.: samuel-7f3k9-projeto)" style="flex:2"><button id="cl-gen">Gerar código</button><button id="cl-save">Salvar config</button></div>'
   +'<div class="st-row"><button id="cl-push">⬆ Enviar edição p/ nuvem</button><button id="cl-pull">⬇ Baixar edição da nuvem</button><button id="cl-test">Testar conexão</button><button id="cl-sql">Copiar SQL de criação</button></div><p id="cl-status" role="status"></p>'}
@@ -1588,16 +1616,16 @@ function bind(tab){
  if(tab==='nuvem'){
   const save=()=>{localStorage.setItem('luminacut-cloud',JSON.stringify({url:$('cl-url').value.trim(),key:$('cl-key').value.trim(),code:$('cl-code').value.trim()}))};
   $('cl-save').onclick=()=>{save();$('cl-status').textContent='Configuração salva neste aparelho.'};
-  $('cl-gen').onclick=()=>{$('cl-code').value='lc-'+Math.random().toString(36).slice(2,10)+'-'+Math.random().toString(36).slice(2,8);save()};
+  $('cl-gen').onclick=()=>{const b=new Uint8Array(18);crypto.getRandomValues(b);$('cl-code').value='lc-'+[...b].map(x=>x.toString(36).padStart(2,'0')).join('');save()};
   $('cl-sql').onclick=async()=>{await navigator.clipboard.writeText(SQL).catch(()=>prompt('Copie o SQL',SQL));$('cl-status').textContent='SQL copiado. Rode 1 vez em Supabase › SQL Editor.'};
-  $('cl-test').onclick=async()=>{save();try{await cloudReq('GET','luminacut_projects?select=code&limit=1');$('cl-status').textContent='✅ Conexão e tabela OK.'}catch(e){$('cl-status').textContent='❌ '+e.message+' — se a tabela não existe, rode o SQL copiado.'}};
+  $('cl-test').onclick=async()=>{save();try{await cloudReq('POST','rpc/luminacut_pull',{p_code:c.code&&c.code.length>=16?c.code:'teste-conexao-000000'});$('cl-status').textContent='✅ Conexão e funções RPC OK (anon sem acesso direto à tabela).'}catch(e){$('cl-status').textContent='❌ '+e.message+' — se a tabela não existe, rode o SQL copiado.'}};
   $('cl-push').onclick=async()=>{save();const c=cfg();if(!c.code)return toast('Defina o código do projeto');
-   try{await cloudReq('POST','luminacut_projects?on_conflict=code',{code:c.code,state:window.LuminaPlus?LuminaPlus.state():{},updated_at:new Date().toISOString()});$('cl-status').textContent='✅ Edição enviada p/ nuvem em '+new Date().toLocaleTimeString('pt-BR')}catch(e){$('cl-status').textContent='❌ '+e.message}};
+   if(c.code.length<16)return toast('Código curto: gere um código longo (16+)');try{await cloudReq('POST','rpc/luminacut_push',{p_code:c.code,p_state:window.LuminaPlus?LuminaPlus.state():{}});$('cl-status').textContent='✅ Edição enviada p/ nuvem em '+new Date().toLocaleTimeString('pt-BR')}catch(e){$('cl-status').textContent='❌ '+e.message}};
   $('cl-pull').onclick=async()=>{save();const c=cfg();if(!c.code)return toast('Defina o código do projeto');
-   try{const rows=await cloudReq('GET','luminacut_projects?code=eq.'+encodeURIComponent(c.code)+'&select=state,updated_at');
-    if(!rows.length)throw new Error('Nenhuma edição com esse código');
-    if(window.LuminaPlus)LuminaPlus.applyState(rows[0].state);if(window.renderTimelineSelectables)renderTimelineSelectables(true);
-    $('cl-status').textContent='✅ Edição baixada e aplicada (atualizada em '+new Date(rows[0].updated_at).toLocaleString('pt-BR')+')'}catch(e){$('cl-status').textContent='❌ '+e.message}};
+   try{const st=await cloudReq('POST','rpc/luminacut_pull',{p_code:c.code});
+    if(!st)throw new Error('Nenhuma edição com esse código');
+    if(window.LuminaPlus)LuminaPlus.applyState(st);if(window.renderTimelineSelectables)renderTimelineSelectables(true);
+    $('cl-status').textContent='✅ Edição baixada e aplicada.'}catch(e){$('cl-status').textContent='❌ '+e.message}};
  }
  if(tab==='bib'){let shown=60;
   const render=()=>{const q=($('mx-q').value||'').toLowerCase(),kind=$('mx-kind').value;
@@ -3080,7 +3108,7 @@ function projectMenu(i){
   ['✏️ Renomear',()=>{
     openModal('Renomear projeto','Nome novo para "'+p.name+'":',[
      ['Salvar nome',()=>{
-       const v=$('lc-proj-name').value.trim();if(!v)return toast('Escreva um nome');
+       const v=$('lc-proj-name').value.replace(/[<>'"`\\/\u0000-\u001f]/g,'').replace(/\s+/g,' ').trim().slice(0,80);if(!v)return toast('Escreva um nome');
        const old=p.name;p.name=v;
        if($('active-project-name').textContent===old)$('active-project-name').textContent=v;
        if(p.state)p.state.name=v;
@@ -3441,6 +3469,536 @@ document.addEventListener('click',e=>{
 window.LuminaAudioAdv={state:A,show:showAudioPanel,sync:syncAudio,detectBeat,addMarker,snapTime,limparProjeto};
 window.LuminaProjects={menu:projectMenu,download:downloadProject,share:shareProject,importFile:importProjectFile,del:askDeleteProject};
 if(window.renderTimelineSelectables)renderTimelineSelectables(true);
+})();
+</script>
+
+<!-- ===== Modelo real de projeto + Novo vídeo + home avançada + áudio multitrack ===== -->
+<style>
+#lc-home-adv{margin:14px 0}
+.lc-adv-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.lc-adv-grid{grid-template-columns:1fr}}
+.lc-adv-card{background:#fff;border:1px solid #e5e7eb;border-radius:18px;padding:14px;color:#111827}
+.lc-adv-card b{display:block;font-size:15px;margin-bottom:4px}
+.lc-adv-card p{font-size:12.5px;color:#4b5563;line-height:1.5;margin:0 0 10px}
+.lc-adv-card button{border:1px solid #d1d5db;background:#f9fafb;border-radius:999px;padding:9px 13px;font-weight:800;cursor:pointer;min-height:44px;margin:0 6px 6px 0}
+#lc-all-tools{display:none;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+#lc-all-tools.on{display:grid}
+#lc-all-tools button{min-height:52px;border-radius:14px;border:1px solid #d1d5db;background:#fff;font-weight:800;cursor:pointer;padding:8px}
+@keyframes lc-pop{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes lc-fadein{from{opacity:0}to{opacity:1}}
+@keyframes lc-slidein{from{transform:translateY(26px);opacity:0}to{transform:none;opacity:1}}
+@keyframes lc-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+</style>
+<script>
+(function(){"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toast=m=>window.showToast?showToast(m):alert(m);
+const V=$('real-video'),AU=$('real-audio');
+const cleanName=n=>String(n||'').replace(/[<>"'`\\\/\u0000-\u001f]/g,'').replace(/\s+/g,' ').trim().slice(0,80)||'Projeto sem nome';
+const fileName=n=>cleanName(n).replace(/[^\wÀ-ÿ -]+/g,'').trim().replace(/\s+/g,'-')||'projeto';
+const uid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const fmtDate=iso=>{try{return new Date(iso).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
+
+/* ---------- modelo real: id/nome/datas/mídia IndexedDB ---------- */
+function ensureModel(p){
+ if(!p.id)p.id=uid();
+ if(!p.createdAt)p.createdAt=new Date().toISOString();
+ if(!p.updatedAt)p.updatedAt=p.createdAt;
+ p.name=cleanName(p.name);
+ if(!p.media)p.media={};
+ return p;
+}
+projects.forEach(ensureModel);
+function idbMedia(mode,key,val){
+ return new Promise((res,rej)=>{
+  if(!window.indexedDB)return rej(new Error('IndexedDB indisponível'));
+  const r=indexedDB.open('luminacut-media',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('media');
+  r.onerror=()=>rej(r.error);
+  r.onsuccess=()=>{const db=r.result,tx=db.transaction('media',mode),st=tx.objectStore('media');
+   const q=mode==='readwrite'?(val===null?st.delete(key):st.put(val,key)):st.get(key);
+   q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}});
+}
+const mediaKey=(pid,kind)=>pid+':'+kind;
+async function saveMedia(pid,kind,file){
+ if(!pid||!file)return;
+ try{await idbMedia('readwrite',mediaKey(pid,kind),file);
+  const p=projects.find(x=>x.id===pid);if(p){ensureModel(p);p.media[kind]={name:file.name,type:file.type,size:file.size};p.updatedAt=new Date().toISOString();saveLocal()}}
+ catch(e){toast('Mídia grande demais para guardar neste aparelho — edição salva, reimporte ao abrir')}
+}
+async function loadMedia(pid,kind){
+ try{return await idbMedia('readonly',mediaKey(pid,kind))}catch(e){return null}
+}
+function activeProject(){
+ const name=$('active-project-name')?.textContent;
+ return projects.find(p=>p.name===name)||null;
+}
+let pendingNew=null; // {name,ratio}
+/* captura mídia importada para o projeto ativo */
+$('file-input').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;
+ setTimeout(async()=>{
+  let p=activeProject();
+  if(pendingNew){p=ensureModel({id:uid(),name:pendingNew.name,ratio:pendingNew.ratio,
+    duration:'—',updated:'Agora',grad:'linear-gradient(160deg,#334155,#0f172a)',media:{}});
+   projects.unshift(p);$('active-project-name').textContent=p.name;
+   if(window.setAspect)setAspect(pendingNew.ratio);pendingNew=null}
+  if(!p){p=ensureModel({id:uid(),name:cleanName(f.name.replace(/\.[^.]+$/,'')),ratio:'9:16',
+    duration:'—',updated:'Agora',grad:'linear-gradient(160deg,#334155,#0f172a)',media:{}});
+   projects.unshift(p)}
+  ensureModel(p);p.updatedAt=new Date().toISOString();
+  await saveMedia(p.id,'video',f);saveLocal();renderProjects();
+ },350);
+});
+$('audio-input').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;
+ const p=activeProject();if(p)saveMedia(p.id,'audio',f);
+});
+/* abrir projeto restaura estado + mídia guardada */
+const origOpenProject=window.openProject;
+window.openProject=async function(name){
+ const p=projects.find(x=>x.name===name);
+ if(p){ensureModel(p);$('active-project-name').textContent=p.name;openEditor();
+  if(p.state&&window.LuminaPlus){LuminaPlus.applyState(p.state);
+   try{if(p.state.caption)Object.assign(caption,p.state.caption);applyCaption()}catch(e){}
+   if(p.state.audioAdv&&window.LuminaAudioAdv)Object.assign(LuminaAudioAdv.state,p.state.audioAdv)}
+  const vf=await loadMedia(p.id,'video');
+  if(vf){V.src=URL.createObjectURL(vf);$('empty-preview').classList.add('hidden');V.classList.remove('hidden');
+   V.onloadedmetadata=()=>{try{trim.start=0;trim.end=V.duration;updateTrimMarks();
+    $('duration-display').textContent=fmt(V.duration);buildFilmstrip();syncTimelineWidth()}catch(e){}
+    if(window.renderTimelineSelectables)renderTimelineSelectables(true)}}
+  const af=await loadMedia(p.id,'audio');
+  if(af){AU.src=URL.createObjectURL(af);const l=$('audio-track-label');if(l)l.textContent=af.name}
+  if(window.renderTimelineSelectables)renderTimelineSelectables(true);
+  selectTool('edit');
+  toast(vf?'Projeto "'+p.name+'" aberto com a mídia guardada':'Projeto "'+p.name+'" aberto — importe o vídeo para continuar');
+  return}
+ return origOpenProject(name);
+};
+/* lista com datas reais */
+const prevRender=window.renderProjects;
+window.renderProjects=function(){
+ projects.forEach(ensureModel);
+ prevRender();
+ document.querySelectorAll('[data-proj-open]').forEach(b=>{
+  const p=projects[+b.dataset.projOpen];if(!p)return;
+  const sub=b.querySelector('span span');
+  if(sub)sub.textContent=(p.duration||'—')+' · '+fmtDate(p.updatedAt)+(p.media&&p.media.video?' · mídia guardada':'');
+ });
+};
+/* excluir apaga mídia só depois do prazo de desfazer */
+document.addEventListener('click',e=>{
+ const b=e.target.closest&&e.target.closest('#lc-proj-acts button');
+ if(b&&/Excluir projeto/.test(b.textContent)){
+  const name=$('lc-proj-title').textContent;
+  const p=projects.find(x=>x.name===name);
+  if(p)setTimeout(async()=>{
+   if(!projects.some(x=>x.id===p.id)){
+    await idbMedia('readwrite',mediaKey(p.id,'video'),null).catch(()=>{});
+    await idbMedia('readwrite',mediaKey(p.id,'audio'),null).catch(()=>{});
+   }},9500);
+ }
+},true);
+
+/* ---------- Novo vídeo: nome/formato + reset total salvar/descartar ---------- */
+function resetTotal(){
+ if(window.LuminaAudioAdv)LuminaAudioAdv.limparProjeto();
+ try{caption.text='';applyCaption()}catch(e){}
+ const sg=window.LuminaPro?LuminaPro.segs:[];sg.splice(0,sg.length);
+ const cl=window.LuminaPro?LuminaPro.clips:[];cl.splice(0,cl.length);
+ const el=window.LuminaElements?LuminaElements.stores.video.els:[];el.splice(0,el.length);
+ if(window.LuminaElements)LuminaElements.render('video');
+ V.pause();V.removeAttribute('src');V.load();V.classList.add('hidden');
+ const ep=$('empty-preview');if(ep)ep.classList.remove('hidden');
+ try{trim.start=0;trim.end=0;updateTrimMarks()}catch(e){}
+ extraTracks.forEach(t=>{t.el.pause();t.el.removeAttribute('src')});extraTracks.length=0;
+ if(window.renderTimelineSelectables)renderTimelineSelectables(true);
+}
+function snapshotActive(){
+ const p=activeProject();if(!p)return;
+ ensureModel(p);p.updatedAt=new Date().toISOString();
+ let st={};try{st=window.LuminaPlus?LuminaPlus.state():{}}catch(e){}
+ try{st.caption={...caption};st.trim={...trim}}catch(e){}
+ st.name=p.name;st.audioAdv=window.LuminaAudioAdv?JSON.parse(JSON.stringify(LuminaAudioAdv.state)):null;
+ p.state=st;saveLocal();renderProjects();
+}
+function novoVideoModal(){
+ const dirty=!!(V.src||(window.LuminaPro&&LuminaPro.segs.length)||(window.LuminaElements&&LuminaElements.stores.video.els.length));
+ const acts=[];
+ const start=()=>{
+  const name=cleanName(($('lc-new-name')||{}).value||'Novo projeto');
+  const ratio=($('lc-new-ratio')||{}).value||'9:16';
+  pendingNew={name,ratio};resetTotal();
+  $('active-project-name').textContent=name;
+  if(window.setAspect)setAspect(ratio);
+  document.getElementById('lc-proj-modal').classList.remove('on');
+  $('file-input').click();
+ };
+ if(dirty){
+  acts.push(['💾 Salvar projeto atual e começar limpo',()=>{snapshotActive();start()}]);
+  acts.push(['🗑 Descartar edição atual e começar limpo',start,'danger']);
+ }else acts.push(['▶ Começar projeto limpo',start]);
+ acts.push(['Cancelar',()=>document.getElementById('lc-proj-modal').classList.remove('on')]);
+ // reusa o modal de projetos
+ $('lc-proj-title').textContent='Novo vídeo';
+ $('lc-proj-desc').textContent='Projeto nasce limpo: só o vídeo que você importar entra na timeline — sem texto, legenda ou áudio fictícios.'
+  +(dirty?' Você tem uma edição aberta: salve ou descarte.':'');
+ $('lc-proj-extra').innerHTML='<label>Nome do projeto<input id="lc-new-name" maxlength="80" placeholder="Ex.: Reels da loja" aria-label="Nome do projeto"></label>'
+  +'<label>Formato<select id="lc-new-ratio" aria-label="Formato do vídeo" style="width:100%;border:1px solid #d1d5db;border-radius:12px;padding:13px;font:inherit;min-height:50px">'
+  +'<option value="9:16">9:16 vertical (Reels/Shorts)</option><option value="16:9">16:9 horizontal (YouTube)</option>'
+  +'<option value="1:1">1:1 quadrado</option><option value="4:5">4:5 retrato</option></select></label>';
+ const box=$('lc-proj-acts');box.innerHTML='';
+ acts.forEach(a=>{const b=document.createElement('button');b.type='button';b.textContent=a[0];
+  if(a[2])b.className=a[2];b.onclick=a[1];box.appendChild(b)});
+ document.getElementById('lc-proj-modal').classList.add('on');
+ const inp=$('lc-new-name');if(inp)inp.focus();
+}
+document.querySelectorAll('.new-video').forEach(b=>{
+ b.removeAttribute('onclick');
+ b.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();novoVideoModal()},true);
+});
+
+/* ---------- áudio: offset ms, arrastar trilha, waveform trim, multitrack, keyframes, LUFS ---------- */
+const extraTracks=[]; // {name,el,offset,vol,fadeIn,fadeOut}
+const extraInput=document.createElement('input');
+extraInput.type='file';extraInput.accept='audio/*';extraInput.hidden=true;
+extraInput.setAttribute('aria-label','Adicionar outra trilha de áudio');
+document.body.appendChild(extraInput);
+extraInput.addEventListener('change',()=>{
+ const f=extraInput.files[0];if(!f)return;
+ const el=new Audio(URL.createObjectURL(f));el.preload='auto';
+ extraTracks.push({name:cleanName(f.name),el,offset:0,vol:.8,fadeIn:0,fadeOut:0});
+ const p=activeProject();if(p)saveMedia(p.id,'audio'+extraTracks.length,f);
+ toast('Trilha extra adicionada: '+f.name+' ('+extraTracks.length+' extra)');
+ if(window.currentTool==='audio'&&window.LuminaAudioAdv)LuminaAudioAdv.show();
+ extraInput.value='';
+});
+function syncExtra(){
+ extraTracks.forEach(t=>{
+  if(V.paused){if(!t.el.paused)t.el.pause();return}
+  const want=V.currentTime-(t.offset||0);
+  if(want<0||(t.el.duration&&want>t.el.duration)){if(!t.el.paused)t.el.pause();return}
+  if(Math.abs(t.el.currentTime-want)>0.18){try{t.el.currentTime=want}catch(e){}}
+  if(t.el.paused)t.el.play().catch(()=>{});
+  let env=1;
+  if(t.fadeIn>0)env=Math.min(env,Math.max(0,want/t.fadeIn));
+  if(t.fadeOut>0&&t.el.duration)env=Math.min(env,Math.max(0,(t.el.duration-want)/t.fadeOut));
+  t.el.volume=Math.max(0,Math.min(1,t.vol*env*volKeyGain(V.currentTime)));
+ });
+}
+setInterval(syncExtra,200);
+V.addEventListener('pause',()=>extraTracks.forEach(t=>t.el.pause()));
+/* keyframes de volume da trilha principal */
+let volKeys=[];try{volKeys=JSON.parse(localStorage.getItem('luminacut-volkeys')||'[]')}catch(e){}
+function volKeyGain(t){
+ if(!volKeys.length)return 1;
+ const ks=[...volKeys].sort((a,b)=>a.t-b.t);
+ if(t<=ks[0].t)return ks[0].g;
+ if(t>=ks[ks.length-1].t)return ks[ks.length-1].g;
+ for(let i=0;i<ks.length-1;i++){const a=ks[i],b=ks[i+1];
+  if(t>=a.t&&t<=b.t){const f=(t-a.t)/Math.max(.01,b.t-a.t);return a.g+(b.g-a.g)*f}}
+ return 1;
+}
+setInterval(()=>{ // aplica keyframe na trilha principal sem brigar com fade/duck (multiplica)
+ if(AU.src&&!AU.paused&&volKeys.length)AU.volume=Math.max(0,Math.min(1,AU.volume*volKeyGain(V.currentTime)+0.0001));
+},400);
+/* LUFS aproximado (RMS ponderado simples, declarado) */
+async function measureLUFS(){
+ const src=AU.src||V.src;if(!src)return toast('Importe vídeo ou trilha');
+ toast('Medindo loudness…');
+ try{
+  const file=null;const ab=await(await fetch(src)).arrayBuffer();
+  const ac=new(window.AudioContext||window.webkitAudioContext)();
+  const buf=await ac.decodeAudioData(ab.slice(0));ac.close&&ac.close();
+  let sum=0,n=0,peak=0;
+  for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);
+   for(let i=0;i<d.length;i+=4){sum+=d[i]*d[i];n++;const a=Math.abs(d[i]);if(a>peak)peak=a}}
+  const rms=Math.sqrt(sum/Math.max(1,n));
+  const lufs=-0.691+10*Math.log10(Math.max(1e-9,rms*rms));
+  const gainDb=Math.max(-12,Math.min(12,-14-lufs));
+  const el=$('aa-lufs');
+  if(el)el.textContent='Loudness ≈ '+lufs.toFixed(1)+' LUFS (aproximado) · pico '+(peak*100).toFixed(0)
+   +'% · para −14 LUFS (redes sociais): '+(gainDb>=0?'+':'')+gainDb.toFixed(1)+' dB';
+  const btn=$('aa-lufs-apply');
+  if(btn){btn.disabled=false;btn.onclick=()=>{
+   const g=Math.pow(10,gainDb/20);
+   if(window.LuminaAudioAdv){LuminaAudioAdv.state.vol=Math.max(0,Math.min(1,LuminaAudioAdv.state.vol*g))}
+   AU.volume=Math.max(0,Math.min(1,AU.volume*g));
+   toast('Ganho de '+gainDb.toFixed(1)+' dB aplicado para mirar −14 LUFS')}}
+ }catch(e){toast('Não consegui medir o loudness deste arquivo')}
+}
+/* arrastar bloco de áudio na timeline = offset; waveform trim por arrastar bordas */
+(function(){
+ const inner=$('timeline-inner');if(!inner)return;
+ let drag=null;
+ inner.addEventListener('pointerdown',e=>{
+  const b=e.target.closest&&e.target.closest('.tl-block[data-kind="audio"]');
+  if(!b||!AU.src)return;
+  drag={x:e.clientX,off:window.LuminaAudioAdv?LuminaAudioAdv.state.offset:0,moved:false};
+ },{capture:true});
+ addEventListener('pointermove',e=>{
+  if(!drag)return;const px=+$('tl-zoom').value||28;
+  const d=(e.clientX-drag.x)/px;
+  if(Math.abs(e.clientX-drag.x)>8){drag.moved=true;
+   if(window.LuminaAudioAdv){LuminaAudioAdv.state.offset=Math.max(0,+(drag.off+d).toFixed(2));
+    const el=$('aa-offset');if(el)el.value=LuminaAudioAdv.state.offset;
+    const v=$('aa-offset-v');if(v)v.textContent=LuminaAudioAdv.state.offset+'s'}}});
+ addEventListener('pointerup',()=>{
+  if(drag&&drag.moved){toast('Trilha movida: começa em '+LuminaAudioAdv.state.offset.toFixed(2)+'s do vídeo');
+   try{localStorage.setItem('luminacut-audio-adv',JSON.stringify(LuminaAudioAdv.state))}catch(e){}
+   if(window.LuminaAudioAdv)LuminaAudioAdv.sync(true)}
+  drag=null});
+})();
+/* extras no painel de áudio */
+const prevShowAudio=window.LuminaAudioAdv?LuminaAudioAdv.show:null;
+if(prevShowAudio){
+ window.LuminaAudioAdv.show=function(){
+  prevShowAudio();
+  const body=$('tool-panel-body');if(!body||$('aa-extra'))return;
+  const A=LuminaAudioAdv.state;
+  const div=document.createElement('div');div.id='aa-extra';div.className='controls';
+  div.innerHTML='<p class="aa-note"><b>Precisão e multitrack</b> · relógio mestre = vídeo, desvio corrigido a cada 200 ms.</p>'
+   +'<label>Offset fino da trilha (ms)<input id="aa-offset-ms" type="number" step="10" value="'+Math.round(A.offset*1000)+'"></label>'
+   +'<div class="row"><button class="sheet-chip" id="aa-add-track">+ Outra trilha (multitrack)</button>'
+   +'<button class="sheet-chip" id="aa-lufs-btn">Medir LUFS</button>'
+   +'<button class="sheet-chip" id="aa-lufs-apply" disabled>Aplicar p/ −14 LUFS</button></div>'
+   +'<p class="aa-note" id="aa-lufs">LUFS aproximado por RMS; alvo de redes sociais ≈ −14.</p>'
+   +(extraTracks.length?extraTracks.map((t,i)=>'<label>'+esc(t.name)+' — início (s)<input data-xt-off="'+i+'" type="number" step="0.1" value="'+t.offset+'"></label>'
+     +'<label>Volume<input data-xt-vol="'+i+'" type="range" min="0" max="1" step="0.05" value="'+t.vol+'"></label>'
+     +'<button class="sheet-chip" data-xt-del="'+i+'">🗑 Remover trilha extra</button>').join(''):'<p class="aa-note">Nenhuma trilha extra. A principal arrasta na timeline para mudar o início.</p>')
+   +'<p class="aa-note"><b>Keyframes de volume</b> da trilha principal ('+volKeys.length+')</p>'
+   +'<div class="row"><button class="sheet-chip" id="aa-vk-add">◆ Keyframe aqui (volume atual)</button>'
+   +'<button class="sheet-chip" id="aa-vk-clear">Limpar keyframes</button></div>'
+   +(volKeys.length?'<p class="aa-note">'+volKeys.map(k=>k.t.toFixed(1)+'s→'+Math.round(k.g*100)+'%').join(' · ')+'</p>':'')
+   +'<p class="aa-note">Arraste as bordas da forma de onda acima para cortar início/fim da trilha.</p>';
+  body.appendChild(div);
+  $('aa-offset-ms').addEventListener('input',e=>{A.offset=Math.max(0,(+e.target.value||0)/1000);
+   try{localStorage.setItem('luminacut-audio-adv',JSON.stringify(A))}catch(_){}
+   LuminaAudioAdv.sync(true)});
+  $('aa-add-track').onclick=()=>extraInput.click();
+  $('aa-lufs-btn').onclick=measureLUFS;
+  div.querySelectorAll('[data-xt-off]').forEach(el=>el.addEventListener('input',()=>{extraTracks[+el.dataset.xtOff].offset=+el.value||0}));
+  div.querySelectorAll('[data-xt-vol]').forEach(el=>el.addEventListener('input',()=>{extraTracks[+el.dataset.xtVol].vol=+el.value}));
+  div.querySelectorAll('[data-xt-del]').forEach(el=>el.onclick=()=>{const t=extraTracks.splice(+el.dataset.xtDel,1)[0];
+   if(t){t.el.pause()}LuminaAudioAdv.show()});
+  $('aa-vk-add').onclick=()=>{volKeys.push({t:+(V.currentTime||0).toFixed(2),g:+(AU.volume||1).toFixed(2)});
+   volKeys.sort((a,b)=>a.t-b.t);localStorage.setItem('luminacut-volkeys',JSON.stringify(volKeys));
+   toast('Keyframe de volume em '+(V.currentTime||0).toFixed(1)+'s');LuminaAudioAdv.show()};
+  $('aa-vk-clear').onclick=()=>{volKeys=[];localStorage.setItem('luminacut-volkeys','[]');LuminaAudioAdv.show()};
+  /* trim arrastando bordas da waveform */
+  const cv=$('lc-wave');
+  if(cv){let mode=null;
+   cv.style.touchAction='none';cv.style.cursor='ew-resize';
+   cv.addEventListener('pointerdown',e=>{
+    const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
+    mode=x<0.18?'start':x>0.82?'end':'seek';
+    const dur=AU.duration||V.duration||0;if(!dur)return;
+    if(mode==='start')A.trimStart=+(x*dur).toFixed(2);
+    if(mode==='end')A.trimEnd=+(x*dur).toFixed(2);
+    if(mode==='seek'&&V.src)V.currentTime=x*(V.duration||dur);
+    toast(mode==='seek'?'Playhead movido':'Corte da trilha: '+A.trimStart.toFixed(1)+'s → '+(A.trimEnd?A.trimEnd.toFixed(1)+'s':'fim'));
+   });
+   cv.addEventListener('pointermove',e=>{
+    if(!mode||mode==='seek')return;
+    const r=cv.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+    const dur=AU.duration||V.duration||0;if(!dur)return;
+    if(mode==='start')A.trimStart=+(x*dur).toFixed(2);
+    if(mode==='end')A.trimEnd=+(x*dur).toFixed(2);
+   });
+   addEventListener('pointerup',()=>{if(mode&&mode!=='seek'){
+     try{localStorage.setItem('luminacut-audio-adv',JSON.stringify(A))}catch(_){}
+     LuminaAudioAdv.sync(true)}mode=null});
+  }
+ };
+ /* selectTool('audio') já chama show antigo via closure; redireciona */
+ const prevSelect=window.selectTool;
+ window.selectTool=function(tool){
+  if(tool==='audio'){window.currentTool='audio';
+   document.querySelectorAll('#editor-toolbar button').forEach(b=>b.classList.toggle('on',b.id==='tbtn-audio'));
+   window.LuminaAudioAdv.show();return}
+  return prevSelect(tool);
+ };
+}
+
+/* ---------- elementos: upload p/ biblioteca + animações ---------- */
+const elInput=document.createElement('input');
+elInput.type='file';elInput.accept='image/*';elInput.hidden=true;
+elInput.setAttribute('aria-label','Enviar imagem como elemento');
+document.body.appendChild(elInput);
+elInput.addEventListener('change',()=>{
+ const f=elInput.files[0];if(!f)return;
+ const url=URL.createObjectURL(f);
+ if(window.ovAdd){ovAdd('video','sticker','🖼');
+  const els=LuminaElements.stores.video.els;const el=els[els.length-1];
+  if(el){el.type='image';el.content=url;el.name=cleanName(f.name);LuminaElements.render('video');
+   const node=document.querySelector('#video-elements [data-id="'+el.id+'"]');
+   if(node)node.innerHTML='<img src="'+url+'" alt="'+esc(el.name)+'" style="max-width:180px;max-height:180px;border-radius:10px">'}
+  toast('Imagem adicionada como elemento selecionável: '+f.name)}
+ elInput.value='';
+});
+function animateSelected(kind){
+ const els=window.LuminaElements?LuminaElements.stores.video.els:[];
+ const sel=window.LuminaElements?LuminaElements.stores.video.sel:null;
+ const el=els.find(e=>e.id===sel)||els[els.length-1];
+ if(!el)return toast('Adicione/selecione um elemento primeiro');
+ el.anim=kind;LuminaElements.render('video');
+ const node=document.querySelector('#video-elements [data-id="'+el.id+'"]');
+ if(node){node.style.animation='none';void node.offsetWidth;
+  node.style.animation=kind==='none'?'':'lc-'+kind+' .6s ease both'}
+ toast('Animação "'+kind+'" aplicada ao elemento');
+}
+
+/* ---------- home avançada: cada opção com função real ---------- */
+function silenceRanges(){
+ return (async()=>{
+  const src=V.src||AU.src;if(!src)throw new Error('importe');
+  const ab=await(await fetch(src)).arrayBuffer();
+  const ac=new(window.AudioContext||window.webkitAudioContext)();
+  const buf=await ac.decodeAudioData(ab.slice(0));ac.close&&ac.close();
+  const ch=buf.getChannelData(0),sr=buf.sampleRate,hop=Math.floor(sr*0.1);
+  const ranges=[];let start=null;
+  for(let i=0;i*hop<ch.length;i++){let s=0;const off=i*hop;
+   for(let j=0;j<hop;j+=16){const v=ch[off+j]||0;s+=v*v}
+   const rms=Math.sqrt(s/(hop/16)),t=i*0.1;
+   if(rms<0.012&&start===null)start=t;
+   if(rms>=0.012&&start!==null){if(t-start>=0.5)ranges.push([+start.toFixed(1),+t.toFixed(1)]);start=null}}
+  if(start!==null&&buf.duration-start>=0.5)ranges.push([+start.toFixed(1),+buf.duration.toFixed(1)]);
+  return ranges;
+ })();
+}
+async function autocutAdvanced(){
+ if(!V.src)return toast('Importe um vídeo para o AutoCut analisar');
+ toast('AutoCut analisando silêncios…');
+ try{const r=await silenceRanges();
+  if(!r.length)return toast('Nenhum silêncio longo encontrado');
+  if(window.LuminaAudioAdv)r.forEach(x=>{LuminaAudioAdv.state.markers.push({t:x[0],label:'Silêncio',kind:'corte'})});
+  const first=r[0],last=r[r.length-1];
+  if(first[0]<=0.2){trim.start=first[1]}
+  if(V.duration&&last[1]>=V.duration-0.2){trim.end=last[0]}
+  updateTrimMarks();
+  if(window.renderTimelineSelectables)renderTimelineSelectables(true);
+  toast('AutoCut: '+r.length+' silêncio(s) marcados; pontas cortadas '+trim.start.toFixed(1)+'–'+(trim.end||V.duration).toFixed(1)+'s');
+ }catch(e){toast('Não consegui analisar o áudio deste vídeo')}
+}
+async function sceneCuts(){
+ if(!V.src)return toast('Importe um vídeo para detectar cenas');
+ toast('Detectando cortes de cena…');
+ try{
+  const clone=document.createElement('video');clone.muted=true;clone.playsInline=true;clone.src=V.src;
+  await new Promise((res,rej)=>{clone.onloadedmetadata=res;clone.onerror=rej;setTimeout(res,2500)});
+  const cv=document.createElement('canvas');cv.width=32;cv.height=32;
+  const c=cv.getContext('2d');let prev=null;const cuts=[];
+  const dur=Math.min(clone.duration||0,120);
+  for(let t=0.5;t<dur;t+=0.5){
+   await new Promise(res=>{const h=()=>{clone.removeEventListener('seeked',h);res()};
+    clone.addEventListener('seeked',h);clone.currentTime=t;setTimeout(res,350)});
+   c.drawImage(clone,0,0,32,32);
+   const d=c.getImageData(0,0,32,32).data;let sig=0;
+   for(let i=0;i<d.length;i+=16)sig+=d[i]+d[i+1]+d[i+2];
+   if(prev!==null&&Math.abs(sig-prev)/Math.max(1,prev)>0.35)cuts.push(+t.toFixed(1));
+   prev=sig;
+  }
+  if(window.LuminaAudioAdv)cuts.forEach(t=>LuminaAudioAdv.state.markers.push({t,label:'Cena',kind:'corte'}));
+  toast(cuts.length?cuts.length+' corte(s) de cena marcados na timeline':'Nenhum corte de cena claro detectado');
+ }catch(e){toast('Não consegui analisar as cenas neste aparelho')}
+}
+const HOME_ADV=[
+ ['AutoCut inteligente','Silêncios reais detectados, pontas cortadas e marcadores na timeline.',
+  [['Analisar silêncios',()=>{openEditor();autocutAdvanced()}],['Abrir corte',()=>openEditorTool('edit')]]],
+ ['Cenas e ritmo','Cortes de cena por mudança de quadro + beat do áudio.',
+  [['Detectar cenas',()=>{openEditor();sceneCuts()}],['Detectar beat',()=>{openEditorTool('audio');setTimeout(()=>LuminaAudioAdv&&LuminaAudioAdv.detectBeat(),200)}]]],
+ ['Elementos e animações','Envie imagem da galeria e anime o elemento selecionado.',
+  [['Enviar imagem',()=>{openEditor();elInput.click()}],
+   ['Pop',()=>animateSelected('pop')],['Fade',()=>animateSelected('fadein')],
+   ['Subir',()=>animateSelected('slidein')],['Pulso',()=>animateSelected('pulse')]]],
+ ['Projetos e backup','Importar, baixar todos e limpar com segurança.',
+  [['Importar projeto',()=>document.querySelector('[data-proj-import]')?.click()],
+   ['Baixar todos (.json)',()=>{
+     const blob=new Blob([JSON.stringify({app:'LuminaCut',projects,exportedAt:new Date().toISOString()},null,2)],{type:'application/json'});
+     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='luminacut-projetos.json';a.click();
+     toast('Backup dos projetos baixado (mídia fica no aparelho)')}],
+   ['Espaço usado',()=>openEditorTool('space')]]],
+];
+function renderHomeAdv(){
+ const pane=$('pane-edit');if(!pane||$('lc-home-adv'))return;
+ const sec=document.createElement('section');sec.id='lc-home-adv';
+ sec.innerHTML='<h2 class="sec">Recursos avançados</h2><div class="lc-adv-grid">'
+  +HOME_ADV.map((c,i)=>'<div class="lc-adv-card"><b>'+esc(c[0])+'</b><p>'+esc(c[1])+'</p>'
+   +c[2].map((b,j)=>'<button type="button" data-home-adv="'+i+':'+j+'">'+esc(b[0])+'</button>').join('')+'</div>').join('')
+  +'</div><div id="lc-all-tools" aria-label="Todas as ferramentas"></div>';
+ const grid=$('tools-grid');
+ grid.after(sec);
+ sec.querySelectorAll('[data-home-adv]').forEach(b=>b.onclick=()=>{
+  const[i,j]=b.dataset.homeAdv.split(':').map(Number);HOME_ADV[i][2][j][1]()});
+ const all=$('lc-all-tools');
+ const TOOLS=[['Editar/corte','edit'],['Áudio avançado','audio'],['Texto','text'],['Legendas IA','captions'],
+  ['Efeitos','effects'],['Filtros','filters'],['Ajustar','adjust'],['Camadas','layer'],['Stickers','stickers'],
+  ['Proporção','ratio'],['Fundo/chroma','chroma'],['Capas','cover'],['Avatar','avatar'],['Gerar mídia','genmedia'],
+  ['Capturar','capture'],['Marketing','marketing'],['Espaço','space'],['Foto','photo']];
+ all.innerHTML=TOOLS.map(t=>'<button type="button" data-all-tool="'+t[1]+'">'+esc(t[0])+'</button>').join('')
+  +'<button type="button" data-all-photo>Editor de foto</button>';
+ all.querySelectorAll('[data-all-tool]').forEach(b=>b.onclick=()=>{
+  if(b.dataset.allTool==='photo'){openPhotoEditor('adjust');return}
+  openEditorTool(b.dataset.allTool)});
+ const pf=all.querySelector('[data-all-photo]');if(pf)pf.onclick=()=>openPhotoEditor('adjust');
+}
+renderHomeAdv();
+/* "Todas" abre a grade real; Velocidade abre painel de velocidade */
+const prevHomeTool=window.homeTool;
+window.homeTool=function(tool,label){
+ if(tool==='all'){const all=$('lc-all-tools');
+  if(all){all.classList.toggle('on');all.scrollIntoView&&all.scrollIntoView({behavior:'smooth',block:'center'})}
+  return}
+ if(label==='Velocidade'){openEditorTool('edit');
+  setTimeout(()=>{const el=$('speed-range');if(el){el.focus();el.scrollIntoView&&el.scrollIntoView({block:'center'})}
+   toast('Velocidade do clipe: arraste o controle (0,25× a 2×)')},150);return}
+ if(label==='AutoCut'){openEditor();selectTool('edit');
+  setTimeout(autocutAdvanced,250);return}
+ if(label==='Cortador IA'){openEditor();selectTool('edit');
+  setTimeout(sceneCuts,250);return}
+ return prevHomeTool(tool,label);
+};
+/* modelos/lab/biblioteca/eu: ações reais extras */
+function paneExtras(){
+ const add=(paneId,html,bind)=>{
+  const pane=$(paneId);if(!pane||pane.querySelector('.lc-pane-extra'))return;
+  const d=document.createElement('div');d.className='lc-pane-extra model-card';d.innerHTML=html;
+  pane.appendChild(d);bind&&bind(d)};
+ add('pane-models','<b>Pacotes rápidos</b><p>Aplica formato + legenda + cor de uma vez, sem texto fictício.</p>'
+  +'<button class="chip-btn" data-pack="reels">Reels 9:16 palavra-chave</button> '
+  +'<button class="chip-btn" data-pack="yt">YouTube 16:9 limpo</button> '
+  +'<button class="chip-btn" data-pack="loja">Loja 4:5 pop</button>',d=>{
+  d.querySelectorAll('[data-pack]').forEach(b=>b.onclick=()=>{
+   const packs={reels:['9:16','Palavra-chave','#facc15'],yt:['16:9','Limpo','#ffffff'],loja:['4:5','Pop','#22d3ee']};
+   const p=packs[b.dataset.pack];
+   try{caption.preset=p[1];caption.color=p[2];applyCaption()}catch(e){}
+   if(window.setAspect)setAspect(p[0]);
+   openEditor();selectTool('captions');
+   toast('Pacote aplicado — importe o vídeo, a legenda você escreve/gera')})});
+ add('pane-lab','<b>Análises locais</b><p>Silêncio, cenas, beat e loudness rodam no aparelho.</p>'
+  +'<button class="chip-btn" data-lab="sil">Silêncios</button> '
+  +'<button class="chip-btn" data-lab="scene">Cenas</button> '
+  +'<button class="chip-btn" data-lab="lufs">LUFS</button>',d=>{
+  d.querySelector('[data-lab="sil"]').onclick=()=>{openEditor();autocutAdvanced()};
+  d.querySelector('[data-lab="scene"]').onclick=()=>{openEditor();sceneCuts()};
+  d.querySelector('[data-lab="lufs"]').onclick=()=>{openEditorTool('audio');setTimeout(measureLUFS,250)}});
+ add('pane-library','<b>Elementos seus</b><p>Envie imagem para usar como elemento e importe projeto salvo.</p>'
+  +'<button class="chip-btn" data-lib="img">Enviar imagem-elemento</button> '
+  +'<button class="chip-btn" data-lib="imp">Importar projeto</button>',d=>{
+  d.querySelector('[data-lib="img"]').onclick=()=>{openEditor();elInput.click()};
+  d.querySelector('[data-lib="imp"]').onclick=()=>document.querySelector('[data-proj-import]')?.click()});
+ add('pane-me','<b>Seus dados neste aparelho</b><p>Projetos, mídia guardada e backup — sem conta obrigatória.</p>'
+  +'<button class="chip-btn" data-me="backup">Baixar backup</button> '
+  +'<button class="chip-btn" data-me="space">Espaço usado</button>',d=>{
+  d.querySelector('[data-me="backup"]').onclick=()=>{
+   const blob=new Blob([JSON.stringify({app:'LuminaCut',projects,exportedAt:new Date().toISOString()},null,2)],{type:'application/json'});
+   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='luminacut-backup.json';a.click()};
+  d.querySelector('[data-me="space"]').onclick=()=>openEditorTool('space')});
+}
+paneExtras();
+renderProjects();
+window.LuminaHomeAdv={autocutAdvanced,sceneCuts,measureLUFS,animateSelected,resetTotal,novoVideoModal,cleanName,fileName,extraTracks,volKeys:()=>volKeys};
 })();
 </script>
 
