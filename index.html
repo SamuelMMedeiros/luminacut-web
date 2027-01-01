@@ -2607,7 +2607,7 @@ window.gpStab={analyze:analyzeStab,toggle(){stab.on=!stab.on;
   showToast('Estabilizar '+(stab.on?'ligado':'desligado'));selectTool('gfotos')},
  strength(v){stab.strength=v;if(stab.on)stabLoop()}};
 /* composição determinística (método HyperFrames: HTML + tempos, quadro = função do tempo; código próprio) */
-let comp={title:'Título da composição',start:0,dur:3,style:'pop'};
+let comp={title:'',start:0,dur:3,style:'pop'};/* sem texto padrão: só entra o que a pessoa digitar */
 const compEl=document.createElement('div');compEl.id='gp-comp-title';vc.appendChild(compEl);
 function compTick(){const t=V.currentTime-comp.start;
  if(t<0||t>comp.dur||!comp.title){compEl.style.display='none';return}
@@ -2650,7 +2650,7 @@ function videoPanel(tool){const t=$('tool-panel-title'),b=$('tool-panel-body');
   '<p class="sheet-note">Análise local quadro a quadro compensa o tremido na prévia com zoom de margem. Limite declarado: a exportação atual ainda não aplica a compensação — confira antes de exportar.</p></div>';
   bindTrim();return true}
  if(tool==='comp'){t.textContent='Composição (HTML determinístico)';
-  b.innerHTML='<div class="controls"><label>Título animado<input value="'+comp.title.replace(/"/g,'&quot;')+'" oninput="gpComp.set(\'title\',this.value)"></label>'+
+  b.innerHTML='<div class="controls"><label>Título animado (só aparece se você digitar)<input placeholder="Digite o título…" value="'+comp.title.replace(/"/g,'&quot;')+'" oninput="gpComp.set(\'title\',this.value)"></label>'+
   '<div class="row">'+[['pop','Pop'],['sobe','Sobe'],['grande','Grande'],['fade','Fade']]
    .map(s=>'<button class="sheet-chip'+(comp.style===s[0]?' on':'')+'" onclick="gpComp.set(\'style\',\''+s[0]+'\');selectTool(\'comp\')">'+s[1]+'</button>').join('')+'</div>'+
   range('Começa em (s)',0,30,comp.start,'gpComp.set(\'start\',this.value)',0.1)+
@@ -4852,5 +4852,7 @@ window.LuminaAeTimeline={decorate,renderKfLane,kfAdd,kfEdit,blockTimes,applyElVi
 <script src="js/lc-export.js?v=4" defer></script>
 <script src="js/lc-nome.js?v=2" defer></script>
 <script src="js/lc-nav.js?v=3" defer></script>
+<script src="js/lc-agulha.js?v=1" defer></script>
+<script src="js/lc-share.js?v=1" defer></script>
 </body>
 </html>

@@ -138,6 +138,32 @@ check('voltar usa histórico de telas e __lcBack p/ Android',
   navMod.includes('history.pushState') && navMod.includes('popstate')
   && navMod.includes('window.__lcBack') && navMod.includes("screen === 'home') return false"));
 
+
+// Sem texto padrao no player + agulha arrastavel + rolagem vertical + compartilhar
+check('sem titulo padrao da composicao no player',
+  html.includes("let comp={title:'',start:0") && !html.includes("title:'Título da composição'"));
+const agulha = readFileSync(new URL('../js/lc-agulha.js', import.meta.url), 'utf8');
+try { new vm.Script(agulha); check('sintaxe js/lc-agulha.js', true); }
+catch (e) { check('sintaxe js/lc-agulha.js: ' + e.message, false); }
+check('modulo agulha ligado no index', html.includes('js/lc-agulha.js?v=1'));
+check('agulha arrastavel com balao de tempo',
+  agulha.includes("head.addEventListener('pointerdown', startDrag)") === false
+  && agulha.includes('[head, ruler].forEach') && agulha.includes('lc-agulha-tip')
+  && agulha.includes("role', 'slider'"));
+check('inicio/fim/keyframe na agulha',
+  agulha.includes('data-agulha="inicio"') && agulha.includes('data-agulha="fim"')
+  && agulha.includes('data-agulha="keyframe"') && agulha.includes("e.key === 'i'"));
+check('rolagem vertical da timeline',
+  agulha.includes('overflow-y:auto!important') && agulha.includes('touch-action:pan-x pan-y!important'));
+const share = readFileSync(new URL('../js/lc-share.js', import.meta.url), 'utf8');
+try { new vm.Script(share); check('sintaxe js/lc-share.js', true); }
+catch (e) { check('sintaxe js/lc-share.js: ' + e.message, false); }
+check('compartilhar YouTube/Instagram/TikTok/outros',
+  html.includes('js/lc-share.js?v=1') && share.includes('data-alvo="youtube"')
+  && share.includes('data-alvo="instagram"') && share.includes('data-alvo="tiktok"')
+  && share.includes('navigator.canShare') && share.includes('__lcShareTarget')
+  && exp.includes('LuminaShare.oferecer(r.blob,nome)'));
+
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO OK');
 process.exit(fails ? 1 : 0);
 // (checagens extras rodam acima; módulo memória:)

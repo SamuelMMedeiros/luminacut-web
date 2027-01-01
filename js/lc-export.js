@@ -348,14 +348,15 @@ async function exportar(){
    r=await exportTempoReal(cs,total);rota='tempo real (sem WebCodecs)';
   }
   const nome=window.LuminaNome?LuminaNome.arquivo(r.ext||'mp4',preset):'luminacut-'+preset+'.'+(r.ext||'mp4');
-  const a=document.createElement('a');
+  if(window.LuminaShare)LuminaShare.oferecer(r.blob,nome);
+  else{const a=document.createElement('a');
   a.href=URL.createObjectURL(r.blob);a.download=nome;a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
   const seg=((performance.now()-t0)/1000).toFixed(1).replace('.',',');
   fecharStatus('Pronto em '+seg+'s · '+r.W+'×'+r.H+' · '
    +(r.blob.size/1048576).toFixed(1).replace('.',',')+' MB · rota '+rota
    +(r.comAudio?' · com áudio':' · fonte sem áudio decodificável')
-   +'. Confira o arquivo baixado.',true);
+   +'. Escolha onde enviar ou baixar.',true);
   if(window.showToast)showToast('Vídeo exportado sem marca d’água');
  }catch(e){
   if(cancelado||/cancelado/.test(e.message))
