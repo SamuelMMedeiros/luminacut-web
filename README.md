@@ -1,0 +1,21 @@
+# LuminaCut Studio Web
+
+Editor de vídeo e foto no navegador, sem conta e sem marca d'água:
+https://luminacut-web.netlify.app/
+
+- Vídeo: multiclipe, timeline arrastável com keyframes, corte, transições,
+  cor/HSL/curvas, máscaras, chroma, velocidade, estabilizar (prévia).
+- Legenda automática do áudio do próprio vídeo (Whisper local, sob demanda),
+  segmentos editáveis, karaokê, SRT/VTT.
+- Áudio avançado: waveform, offset em ms, EQ/compressor, ducking, beat,
+  multitrack, keyframes de volume, LUFS aproximado.
+- Foto: corte estilo galeria, aprimorar/ajustar/filtros/retoque/colagem/moldura.
+- Projetos reais no aparelho (IndexedDB): renomear, duplicar, baixar
+  `.lcut.json`, excluir com desfazer; autosave e recuperação de rascunho.
+- Exportação MP4/WebM sem marca d'água (WebCodecs quando suportado;
+  senão gravação em tempo real acelerável).
+
+Estado honesto de cada recurso, limites e stubs: ver [VERDADE.md](VERDADE.md).
+
+Publicação: push na `main` deste repo → Netlify publica. Sem pílula
+"Powered by Netlify" (desligada na configuração do projeto e conferida).
