@@ -135,13 +135,9 @@ function desenhar(ctx,sample,W,H,gt,clipe,indice){
  const seg=segs.find(s=>gt>=s.start&&gt<=s.end);
  const txt=seg?seg.text:(segs.length?'':((typeof caption!=='undefined'&&caption.text)||''));
  const mostrarTexto=typeof layer==='undefined'||layer.showText;
- if(txt&&mostrarTexto&&typeof caption!=='undefined'){
-  ctx.fillStyle=caption.bg||'rgba(0,0,0,.55)';
-  ctx.fillRect(W*.06,H*(caption.pos/100)-H*.045,W*.88,H*.09);
-  ctx.fillStyle=caption.color||'#fff';
-  ctx.font='800 '+(caption.size*H/640)+'px '+(caption.font||'system-ui');
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText(txt,W/2,H*(caption.pos/100),W*.86);
+ if(txt&&mostrarTexto&&typeof caption!=='undefined'&&window.drawCaptionBox){
+  /* mesma caixa selecionável do player: x/y/largura/altura/giro */
+  drawCaptionBox(ctx,W,H,txt);
  }
  if(window.drawOvEls)try{drawOvEls(ctx,W,H,'video')}catch(e){}
 }

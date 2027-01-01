@@ -42,7 +42,7 @@ try { new vm.Script(exp); check('sintaxe js/lc-export.js', true); }
 catch (e) { check('sintaxe js/lc-export.js: ' + e.message, false); }
 try { new vm.Script(iface); check('sintaxe js/lc-interface.js', true); }
 catch (e) { check('sintaxe js/lc-interface.js: ' + e.message, false); }
-check('módulo export ligado no index', html.includes('js/lc-export.js?v=1'));
+check('módulo export ligado no index', html.includes('js/lc-export.js?v=2'));
 check('preset rápido 720p é o padrão', html.includes('<option value="720" selected>')
   && exp.includes("rapido:{nome:'Rápido',res:720"));
 check('export sequencial sem seek quadro a quadro', exp.includes('sink.samples(c.start,c.end)')
@@ -54,6 +54,24 @@ check('fluxo discreto, destaque só no selecionado',
   iface.includes('#lc-flow button{flex:1 0 auto;min-height:44px;padding:6px 10px;border-radius:999px;border:1px solid transparent;background:transparent;color:#8b93a1')
   && iface.includes('#lc-flow button.on{background:#facc15')
   && iface.includes('passoAtual=i'));
+
+// Texto/legenda como elemento selecionável no player
+const texto = readFileSync(new URL('../js/lc-texto.js', import.meta.url), 'utf8');
+try { new vm.Script(texto); check('sintaxe js/lc-texto.js', true); }
+catch (e) { check('sintaxe js/lc-texto.js: ' + e.message, false); }
+check('módulo texto ligado no index', html.includes('js/lc-texto.js?v=1'));
+check('legenda tem caixa x/y/largura/altura/giro',
+  html.includes("box:{x:50,y:82,w:84,h:12,rot:0}")
+  && texto.includes('lc-cap-w') && texto.includes('lc-cap-h')
+  && texto.includes('data-h="se"') && texto.includes('data-h="rot"'));
+check('export desenha a mesma caixa da legenda',
+  exp.includes('drawCaptionBox(ctx,W,H,txt)')
+  && texto.includes('window.drawCaptionBox')
+  && !exp.includes('H*(caption.pos/100)'));
+check('texto-elemento com largura/altura no inspetor e export',
+  html.includes('Largura da caixa') && html.includes('tx-w')
+  && html.includes('quebrarLinhasTexto(ctx,el.content'));
+
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO OK');
 process.exit(fails ? 1 : 0);
 // (checagens extras rodam acima; módulo memória:)
