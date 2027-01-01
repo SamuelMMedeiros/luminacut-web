@@ -125,6 +125,19 @@ check('exportados levam o nome do projeto',
 check('importar mídia não apaga nome dado por ele',
   nomeMod.includes('nomeManualVideo') && nomeMod.includes("t.id==='file-input'"));
 
+
+// Player vazio com importar no centro + navegação com histórico (voltar)
+const navMod = readFileSync(new URL('../js/lc-nav.js', import.meta.url), 'utf8');
+try { new vm.Script(navMod); check('sintaxe js/lc-nav.js', true); }
+catch (e) { check('sintaxe js/lc-nav.js: ' + e.message, false); }
+check('módulo navegação ligado no index', html.includes('js/lc-nav.js?v=1'));
+check('ícone importar no centro do player vazio, clicável',
+  navMod.includes('lc-import-ico') && navMod.includes("decorateEmpty('empty-preview', 'file-input'")
+  && navMod.includes("decorateEmpty('photo-empty', 'photo-input'"));
+check('voltar usa histórico de telas e __lcBack p/ Android',
+  navMod.includes('history.pushState') && navMod.includes('popstate')
+  && navMod.includes('window.__lcBack') && navMod.includes("screen === 'home') return false"));
+
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO OK');
 process.exit(fails ? 1 : 0);
 // (checagens extras rodam acima; módulo memória:)

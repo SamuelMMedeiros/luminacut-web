@@ -1,5 +1,5 @@
 /* LuminaCut PWA: cache do shell, rede primeiro para não servir versão velha */
-const CACHE = 'luminacut-v2';
+const CACHE = 'luminacut-v3';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
