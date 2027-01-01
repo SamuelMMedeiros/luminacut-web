@@ -72,6 +72,19 @@ check('texto-elemento com largura/altura no inspetor e export',
   html.includes('Largura da caixa') && html.includes('tx-w')
   && html.includes('quebrarLinhasTexto(ctx,el.content'));
 
+// Alças da timeline usáveis no dedo
+check('alça com área de toque 48px e visual pequeno', html.includes('width:48px;z-index:6')
+  && html.includes('.lc-tl-handle::before') && html.includes('width:18px'));
+check('borda por proximidade do dedo (30px)', html.includes('const near=Math.min(30,rect.width/2)'));
+check('corpo só arrasta se selecionado (sem mover sem querer)',
+  html.includes("if(!edge&&!b.classList.contains('sel'))return;"));
+check('feedback de arrasto: alça ativa, snap e vibração',
+  html.includes('lc-edge-active') && html.includes('encaixou') && html.includes('navigator.vibrate(12)'));
+check('toque na alça não abre inspetor; arrasto não abre painel fechado',
+  html.includes("else if(dr.mode!=='body'){suppressClick=true")
+  && html.includes("!sheet.classList.contains('hidden'))tlSelect"));
+check('pointercancel desfaz o arrasto', html.includes("addEventListener('pointercancel'") && html.includes('applyDrag(0)'));
+
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO OK');
 process.exit(fails ? 1 : 0);
 // (checagens extras rodam acima; módulo memória:)
