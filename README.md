@@ -19,3 +19,11 @@ Estado honesto de cada recurso, limites e stubs: ver [VERDADE.md](VERDADE.md).
 
 Publicação: push na `main` deste repo → Netlify publica. Sem pílula
 "Powered by Netlify" (desligada na configuração do projeto e conferida).
+
+## Desenvolvimento
+- Teste de fumaça: `node tests/smoke.mjs` (também roda no GitHub Actions).
+- PWA instalável: `manifest.webmanifest` + `sw.js` (rede primeiro, cache de reserva).
+- Licença: MIT (ver `LICENSE`). Bibliotecas de terceiros carregadas sob demanda
+  mantêm as próprias licenças (Whisper/Transformers.js, Mediabunny MPL-2.0).
+- Modularização: hoje um `index.html` com módulos em `<script>` separados;
+  extrair para arquivos é o próximo passo estrutural, sem mudar comportamento.

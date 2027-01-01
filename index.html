@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>LuminaCut — Editor de vídeo gratuito</title>
 <meta name="description" content="Editor de vídeo no navegador: importe, corte, legenda personalizável e exporte sem marca d’água.">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta property="og:title" content="LuminaCut">
 <meta property="og:description" content="Corte, legenda e exporte sem marca d’água, direto no navegador.">
 <style>
@@ -4638,5 +4641,38 @@ window.LuminaAeTimeline={decorate,renderKfLane,kfAdd,kfEdit,blockTimes,applyElVi
  });
 })();
 </script>
+<!-- PWA + restauração de trilhas extras (auditoria Conselho) -->
+<script id="lc-pwa-extras">
+(function(){
+ if('serviceWorker' in navigator&&location.protocol.startsWith('http'))
+   navigator.serviceWorker.register('sw.js').catch(()=>{});
+ /* trilhas extras: meta salva + mídia restaurada do IndexedDB do projeto */
+ const KEY='luminacut-extratracks';
+ let last='';
+ setInterval(()=>{
+   try{
+     if(typeof extraTracks==='undefined')return;
+     const meta=JSON.stringify(extraTracks.map(t=>({name:t.name,offset:t.offset||0,vol:t.vol})));
+     if(meta!==last){last=meta;localStorage.setItem(KEY,meta)}
+   }catch(e){}
+ },3000);
+ setTimeout(async()=>{
+   try{
+     if(typeof extraTracks==='undefined'||extraTracks.length)return;
+     const meta=JSON.parse(localStorage.getItem(KEY)||'[]');
+     if(!meta.length||typeof activeProject!=='function'||typeof loadMedia!=='function')return;
+     const p=activeProject();if(!p)return;
+     for(let i=0;i<meta.length;i++){
+       const f=await loadMedia(p.id,'audio'+(i+1));
+       if(!f)continue;
+       const el=new Audio(URL.createObjectURL(f));el.preload='auto';
+       extraTracks.push({name:meta[i].name,el,offset:meta[i].offset||0,vol:meta[i].vol??.8,fadeIn:0,fadeOut:0});
+     }
+     if(extraTracks.length&&window.showToast)showToast(extraTracks.length+' trilha(s) extra restaurada(s)');
+   }catch(e){}
+ },2500);
+})();
+</script>
+</body>
 </body>
 </html>
