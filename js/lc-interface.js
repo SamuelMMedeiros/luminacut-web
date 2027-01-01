@@ -13,12 +13,14 @@ svg.ic.sm{width:16px;height:16px}
 .tool-tile .tname{font-size:12px;font-weight:650;line-height:1.25;text-align:center}
 .tools-grid .lc-oculto{display:none!important}
 #lc-ver-todas{grid-column:1/-1;min-height:48px;border-radius:14px;border:1px solid #d1d5db;background:#f9fafb;font-weight:800;color:#111827}
-#lc-flow{display:flex;gap:6px;overflow-x:auto;padding:8px;background:#0a0a0a;border-bottom:1px solid #262626;scrollbar-width:none}
+/* Fluxo discreto: texto apagado, sem cápsula; só o passo selecionado ganha destaque */
+#lc-flow{display:flex;gap:2px;overflow-x:auto;padding:2px 8px;background:transparent;border-bottom:1px solid #1c1c1c;scrollbar-width:none}
 #lc-flow::-webkit-scrollbar{display:none}
-#lc-flow button{flex:1 0 auto;min-height:44px;padding:8px 12px;border-radius:999px;border:1px solid #334155;background:#111827;color:#cbd5e1;font-size:12px;font-weight:750;white-space:nowrap}
-#lc-flow button.on{background:#facc15;border-color:#facc15;color:#111}
-#lc-flow button:disabled{opacity:.45}
-#lc-flow button b{opacity:.65;margin-right:5px}
+#lc-flow button{flex:1 0 auto;min-height:44px;padding:6px 10px;border-radius:999px;border:1px solid transparent;background:transparent;color:#8b93a1;font-size:12px;font-weight:600;white-space:nowrap}
+#lc-flow button.on{background:#facc15;border-color:#facc15;color:#111;font-weight:800}
+#lc-flow button:disabled{opacity:.35}
+#lc-flow button b{opacity:.55;margin-right:5px;font-weight:600}
+#lc-flow button.on b{opacity:.75}
 button[aria-busy="true"]{opacity:.65;pointer-events:none}
 button:disabled{cursor:not-allowed}
 .empty-note,.empty-preview p{line-height:1.55}
@@ -51,22 +53,33 @@ const PASSOS=[['Mídia',()=>$('file-input').click()],
  ['Áudio',()=>window.selectTool&&selectTool('audio')],
  ['Elementos',()=>window.selectTool&&selectTool('stickers')],
  ['Exportar',()=>window.openModal&&openModal('export-modal')]];
+let passoAtual=null; /* null = ainda não escolheu: Mídia sem vídeo, Cortar com vídeo */
 function fluxo(){
  const ed=$('view-editor');if(!ed||$('lc-flow'))return;
  const nav=document.createElement('nav');nav.id='lc-flow';
  nav.setAttribute('aria-label','Fluxo de edição');
  PASSOS.forEach((p,i)=>{const b=document.createElement('button');b.type='button';
-  b.innerHTML='<b>'+(i+1)+'</b>'+p[0];b.dataset.passo=p[0];b.onclick=p[1];nav.appendChild(b);});
+  b.innerHTML='<b>'+(i+1)+'</b>'+p[0];b.dataset.passo=p[0];
+  b.onclick=()=>{passoAtual=i;estadoFluxo();p[1]();};nav.appendChild(b);});
  const top=ed.querySelector('.editor-topbar');
  top?top.after(nav):ed.prepend(nav);
+ /* escolher a ferramenta na barra de baixo também move o destaque do fluxo */
+ if(window.selectTool&&!window.selectTool.__lcFluxo){
+  const original=window.selectTool;
+  const mapa={edit:1,captions:2,audio:3,stickers:4,text:4};
+  window.selectTool=function(tool){if(tool in mapa){passoAtual=mapa[tool];estadoFluxo();}
+   return original.apply(this,arguments);};
+  window.selectTool.__lcFluxo=true;
+ }
  estadoFluxo();
 }
 function estadoFluxo(){
  const v=$('real-video'),tem=!!(v&&(v.src||v.currentSrc));
+ const atual=passoAtual===null?(tem?1:0):passoAtual;
  document.querySelectorAll('#lc-flow button').forEach((b,i)=>{
-  b.classList.toggle('on',i===(tem?1:0));
+  b.classList.toggle('on',i===atual);
   if(i===5)b.disabled=!tem;
-  b.setAttribute('aria-current',i===(tem?1:0)?'step':'false');});
+  b.setAttribute('aria-current',i===atual?'step':'false');});
  const exp=document.querySelector('.btn-export');
  if(exp&&$('view-editor')&&!$('view-editor').classList.contains('hidden'))exp.disabled=!tem;
 }

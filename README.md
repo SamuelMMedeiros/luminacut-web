@@ -12,8 +12,12 @@ https://luminacut-web.netlify.app/
 - Foto: corte estilo galeria, aprimorar/ajustar/filtros/retoque/colagem/moldura.
 - Projetos reais no aparelho (IndexedDB): renomear, duplicar, baixar
   `.lcut.json`, excluir com desfazer; autosave e recuperação de rascunho.
-- Exportação MP4/WebM sem marca d'água (WebCodecs quando suportado;
-  senão gravação em tempo real acelerável).
+- Exportação MP4/WebM sem marca d'água: preset **Rápido 720p é o padrão**
+  (decodificação sequencial por hardware via WebCodecs/Mediabunny, até
+  30 fps, áudio AAC mixado respeitando corte/velocidade, progresso real
+  com tempo restante e botão cancelar). Qualidade 1080p e Leve 480p são
+  opções. Sem WebCodecs, a reserva é gravação em tempo real, declarada
+  na tela com o mesmo progresso/cancelar.
 
 Estado honesto de cada recurso, limites e stubs: ver [VERDADE.md](VERDADE.md).
 

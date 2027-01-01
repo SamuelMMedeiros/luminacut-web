@@ -34,5 +34,26 @@ for (const f of ['manifest.webmanifest', 'sw.js', 'icon.svg', 'LICENSE', 'VERDAD
   check(`arquivo ${f}`, existsSync(new URL('../' + f, import.meta.url)));
 }
 check('projeto limpo sem legenda fictícia', !html.includes("caption.text='Criando"));
+
+// Export rápido + fluxo discreto (só o passo selecionado em destaque)
+const exp = readFileSync(new URL('../js/lc-export.js', import.meta.url), 'utf8');
+const iface = readFileSync(new URL('../js/lc-interface.js', import.meta.url), 'utf8');
+try { new vm.Script(exp); check('sintaxe js/lc-export.js', true); }
+catch (e) { check('sintaxe js/lc-export.js: ' + e.message, false); }
+try { new vm.Script(iface); check('sintaxe js/lc-interface.js', true); }
+catch (e) { check('sintaxe js/lc-interface.js: ' + e.message, false); }
+check('módulo export ligado no index', html.includes('js/lc-export.js?v=1'));
+check('preset rápido 720p é o padrão', html.includes('<option value="720" selected>')
+  && exp.includes("rapido:{nome:'Rápido',res:720"));
+check('export sequencial sem seek quadro a quadro', exp.includes('sink.samples(c.start,c.end)')
+  && !exp.includes('V.currentTime=t'));
+check('progresso real com ETA e cancelar', exp.includes('faltam ~')
+  && exp.includes('Cancelar exportação') && exp.includes('aria-valuenow'));
+check('reserva tempo real declarada', exp.includes('Gravando em tempo real (sem WebCodecs aqui)'));
+check('fluxo discreto, destaque só no selecionado',
+  iface.includes('#lc-flow button{flex:1 0 auto;min-height:44px;padding:6px 10px;border-radius:999px;border:1px solid transparent;background:transparent;color:#8b93a1')
+  && iface.includes('#lc-flow button.on{background:#facc15')
+  && iface.includes('passoAtual=i'));
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO OK');
 process.exit(fails ? 1 : 0);
+// (checagens extras rodam acima; módulo memória:)

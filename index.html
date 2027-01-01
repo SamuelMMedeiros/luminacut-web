@@ -359,9 +359,9 @@ body.kap-on #kap-panel{display:block} #kap-panel input,#kap-panel select{backgro
     <p class="sub">Sem marca d’água. A exportação roda no seu navegador, no trecho cortado, com legenda e filtro aplicados.</p>
     <label class="lab" for="export-res">Resolução</label>
     <select id="export-res">
+      <option value="720" selected>720p — rápido (padrão)</option>
       <option value="1080">1080p — qualidade alta</option>
-      <option value="720">720p — arquivo leve</option>
-      <option value="480">480p — rápido</option>
+      <option value="480">480p — leve</option>
     </select>
     <button class="btn-full" onclick="exportVideo()">Exportar agora</button>
     <button class="btn-full ghost" onclick="downloadSrt()">Baixar só a legenda (.srt)</button>
@@ -4769,6 +4769,7 @@ window.LuminaAeTimeline={decorate,renderKfLane,kfAdd,kfEdit,blockTimes,applyElVi
 </script>
 
 <script src="js/lc-memoria.js?v=1" defer></script>
-<script src="js/lc-interface.js?v=2" defer></script>
+<script src="js/lc-interface.js?v=3" defer></script>
+<script src="js/lc-export.js?v=1" defer></script>
 </body>
 </html>
