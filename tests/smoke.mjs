@@ -130,7 +130,7 @@ check('importar mídia não apaga nome dado por ele',
 const navMod = readFileSync(new URL('../js/lc-nav.js', import.meta.url), 'utf8');
 try { new vm.Script(navMod); check('sintaxe js/lc-nav.js', true); }
 catch (e) { check('sintaxe js/lc-nav.js: ' + e.message, false); }
-check('módulo navegação ligado no index', html.includes('js/lc-nav.js?v=1'));
+check('módulo navegação ligado no index', html.includes('js/lc-nav.js?v=2'));
 check('ícone importar no centro do player vazio, clicável',
   navMod.includes('lc-import-ico') && navMod.includes("decorateEmpty('empty-preview', 'file-input'")
   && navMod.includes("decorateEmpty('photo-empty', 'photo-input'"));
