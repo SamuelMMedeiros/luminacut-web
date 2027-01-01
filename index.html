@@ -2819,7 +2819,6 @@ apply();
 .lc-del-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:0 0 10px;background:#7f1d1d;color:#fecaca;border:1px solid #ef4444;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer}
 .lc-del-btn:active{background:#991b1b}
 #ti-del,#tx-del,#cp-del,#pc-del{background:#7f1d1d!important;color:#fecaca!important;border:1px solid #ef4444!important}
-.tl-block .lc-del-badge{position:absolute;top:1px;right:1px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;background:#dc2626;border-radius:7px;font-size:14px;z-index:6;box-shadow:0 2px 8px rgba(0,0,0,.6)}
 #lc-del-confirm{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.72);display:none;align-items:flex-end;justify-content:center;padding:16px}
 #lc-del-confirm.on{display:flex}
 #lc-del-confirm .box{background:#171717;color:#f5f5f5;border:1px solid #404040;border-radius:18px;padding:18px;width:min(440px,100%)}
@@ -2835,7 +2834,7 @@ apply();
 </style>
 <div id="lc-del-confirm" role="alertdialog" aria-modal="true" aria-labelledby="lc-del-title">
  <div class="box"><h3 id="lc-del-title">Excluir da timeline?</h3><p id="lc-del-desc"></p>
- <div class="row"><button type="button" id="lc-del-no">Cancelar</button><button type="button" id="lc-del-yes">🗑 Excluir</button></div></div>
+ <div class="row"><button type="button" id="lc-del-no">Cancelar</button><button type="button" id="lc-del-yes">Excluir</button></div></div>
 </div>
 <div id="lc-undo-bar" role="status"><span id="lc-undo-msg"></span><button type="button" id="lc-undo-btn">Desfazer</button></div>
 <script>
@@ -2927,10 +2926,10 @@ if(origSelect)window.tlSelect=function(kind,index){sel={kind,index};return origS
 function decorateInspector(){
  const body=$('tool-panel-body'),title=($('tool-panel-title')||{}).textContent||'';
  if(!body)return;
- body.querySelectorAll('#ti-del,#tx-del,#cp-del').forEach(b=>{if(!b.dataset.lcDel){b.dataset.lcDel='1';b.textContent='🗑 '+b.textContent}});
+ body.querySelectorAll('#ti-del,#tx-del,#cp-del').forEach(b=>{if(!b.dataset.lcDel){b.dataset.lcDel='1';b.dataset.lcDel='1'}});
  if(!/^(Inspetor|Legendas)/.test(title)||body.querySelector('#lc-del-insp'))return;
  const btn=document.createElement('button');btn.type='button';btn.id='lc-del-insp';btn.className='lc-del-btn';
- btn.innerHTML='🗑 Excluir da timeline';btn.setAttribute('aria-label','Excluir elemento selecionado da timeline');
+ btn.textContent='Excluir da timeline';btn.setAttribute('aria-label','Excluir elemento selecionado da timeline');
  btn.onclick=()=>askDelete(sel.kind,sel.index);
  body.prepend(btn);
 }
@@ -2944,11 +2943,10 @@ document.addEventListener('click',e=>{
  else if(b.hasAttribute('data-del'))askDelete('caption',+b.dataset.del);
  else askDelete(sel.kind,sel.index);
 },true);
-/* toque longo no bloco + lixeira no bloco selecionado */
+/* toque longo no bloco (sem ícone sobre a timeline) */
 const inner=$('timeline-inner');let pressTimer=null,pressX=0,pressY=0;
 if(inner){
  inner.addEventListener('pointerdown',e=>{const b=e.target.closest('.tl-block');if(!b)return;
-  if(e.target.closest('.lc-del-badge'))return;
   pressX=e.clientX;pressY=e.clientY;clearTimeout(pressTimer);
   pressTimer=setTimeout(()=>{suppressClick=true;const kind=b.dataset.kind,index=+b.dataset.index;
    sel={kind,index};if(origSelect)origSelect(kind,index);
@@ -2956,19 +2954,10 @@ if(inner){
  ['pointerup','pointercancel'].forEach(ev=>inner.addEventListener(ev,()=>clearTimeout(pressTimer)));
  inner.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-pressX,e.clientY-pressY)>12)clearTimeout(pressTimer)});
  inner.addEventListener('click',e=>{
-  const badge=e.target.closest('.lc-del-badge');
-  if(badge){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-   const b=badge.closest('.tl-block');askDelete(b.dataset.kind,+b.dataset.index);return}
   if(suppressClick){suppressClick=false;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}
  },true);
  inner.addEventListener('contextmenu',e=>{const b=e.target.closest('.tl-block');if(!b)return;
   e.preventDefault();sel={kind:b.dataset.kind,index:+b.dataset.index};askDelete(sel.kind,sel.index)});
- function badge(){inner.querySelectorAll('.tl-block.sel').forEach(b=>{
-   if(!b.querySelector('.lc-del-badge')){const s=document.createElement('span');
-    s.className='lc-del-badge';s.textContent='🗑';s.title='Excluir da timeline';
-    s.setAttribute('aria-label','Excluir da timeline');b.appendChild(s)}})}
- new MutationObserver(badge).observe(inner,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
- badge();
 }
 window.LuminaDelete={ask:askDelete,doDelete,sel:()=>sel};
 })();
@@ -4500,7 +4489,7 @@ inner.addEventListener('pointerdown',e=>{
   return;
  }
  const b=e.target.closest&&e.target.closest('.tl-block');
- if(!b||e.target.closest('.lc-del-badge'))return;
+ if(!b)return;
  const handle=e.target.closest('.lc-tl-handle');
  const kind=b.dataset.kind,index=+b.dataset.index;
  if(kind==='audio'&&!AU.src&&handle)return; /* áudio original: sem borda própria */
@@ -4779,5 +4768,6 @@ window.LuminaAeTimeline={decorate,renderKfLane,kfAdd,kfEdit,blockTimes,applyElVi
 })();
 </script>
 
+<script src="js/lc-memoria.js?v=1" defer></script>
 </body>
 </html>

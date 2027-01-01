@@ -27,3 +27,11 @@ Publicação: push na `main` deste repo → Netlify publica. Sem pílula
   mantêm as próprias licenças (Whisper/Transformers.js, Mediabunny MPL-2.0).
 - Modularização: hoje um `index.html` com módulos em `<script>` separados;
   extrair para arquivos é o próximo passo estrutural, sem mudar comportamento.
+
+## Memória em aparelho fraco (explicação simples)
+Celular com pouca RAM trava se juntar vídeo grande + efeitos + legenda IA.
+O módulo `js/lc-memoria.js` detecta aparelho fraco (≤4 GB ou ≤4 núcleos),
+usa prévia menor (proxy 480p), limita o cache de miniaturas (40 itens/24 MB,
+descarta o mais antigo) e mostra checklist antes de exportar. Aparelho forte:
+proxy 720p e cache maior. Modularização começou por esse módulo separado;
+o restante segue em `<script>` por módulo dentro do index.html.
