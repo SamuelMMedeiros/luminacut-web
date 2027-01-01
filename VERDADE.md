@@ -35,3 +35,13 @@ Auditoria ferramenta por ferramenta. Sem inflar: o que é stub está dito stub.
   fraco; downloads revogam object URL, mas buffers de mídia seguem no aparelho.
 - Texto e legenda compartilham o mesmo objeto na ferramenta simples
   (elementos de texto da timeline são separados).
+
+## Matriz de exportação (auditoria ferramenta por ferramenta)
+- Foto PNG: quase tudo entra. É o export mais fiel.
+- Vídeo normal: clipes, trim, transições, legenda/segmentos, elementos, filtro.
+  Trilha de áudio extra, chroma, avatar, composição, máscara/blend e
+  estabilização NÃO entram nessa rota.
+- Export Pro MP4: cor Pro, elementos, segmentos, áudio vídeo+trilha mixado.
+  Ignora trim/clipes/proporção e trilhas extras.
+- WebCodecs Max: vídeo + legenda fixa, sem áudio (avisado).
+- Unificar num export só com checklist do que entra é o próximo salto.

@@ -693,7 +693,10 @@ function aiCaption(){
 function dl(url,name){const a=document.createElement('a');a.href=url;a.download=name;a.click();if(String(url).startsWith('blob:'))setTimeout(()=>URL.revokeObjectURL(url),4000)}
 function downloadSrt(){
  const end=trim.end||5;const s=t=>{const h=String(Math.floor(t/3600)).padStart(2,'0'),m=String(Math.floor(t%3600/60)).padStart(2,'0'),s2=String(Math.floor(t%60)).padStart(2,'0'),ms=String(Math.floor((t%1)*1000)).padStart(3,'0');return h+':'+m+':'+s2+','+ms};
- dl(URL.createObjectURL(new Blob(['1\n'+s(trim.start)+' --> '+s(end)+'\n'+caption.text+'\n'],{type:'text/plain'})),'luminacut-legenda.srt');
+ const segs=(window.LuminaPro&&LuminaPro.segs)||[];
+ const body=segs.length?segs.map((g,i)=>(i+1)+'\n'+s(g.start)+' --> '+s(g.end)+'\n'+g.text+'\n').join('\n')
+   :'1\n'+s(trim.start)+' --> '+s(end)+'\n'+caption.text+'\n';
+ dl(URL.createObjectURL(new Blob([body],{type:'text/plain'})),'luminacut-legenda.srt');
  showToast('Legenda .srt baixada');
 }
 
@@ -1621,7 +1624,7 @@ function bind(tab){
   $('cl-save').onclick=()=>{save();$('cl-status').textContent='Configuração salva neste aparelho.'};
   $('cl-gen').onclick=()=>{const b=new Uint8Array(18);crypto.getRandomValues(b);$('cl-code').value='lc-'+[...b].map(x=>x.toString(36).padStart(2,'0')).join('');save()};
   $('cl-sql').onclick=async()=>{await navigator.clipboard.writeText(SQL).catch(()=>prompt('Copie o SQL',SQL));$('cl-status').textContent='SQL copiado. Rode 1 vez em Supabase › SQL Editor.'};
-  $('cl-test').onclick=async()=>{save();try{await cloudReq('POST','rpc/luminacut_pull',{p_code:c.code&&c.code.length>=16?c.code:'teste-conexao-000000'});$('cl-status').textContent='✅ Conexão e funções RPC OK (anon sem acesso direto à tabela).'}catch(e){$('cl-status').textContent='❌ '+e.message+' — se a tabela não existe, rode o SQL copiado.'}};
+  $('cl-test').onclick=async()=>{save();try{await cloudReq('POST','rpc/luminacut_pull',{p_code:(cfg().code&&cfg().code.length>=16)?cfg().code:'teste-conexao-000000'});$('cl-status').textContent='✅ Conexão e funções RPC OK (anon sem acesso direto à tabela).'}catch(e){$('cl-status').textContent='❌ '+e.message+' — se a tabela não existe, rode o SQL copiado.'}};
   $('cl-push').onclick=async()=>{save();const c=cfg();if(!c.code)return toast('Defina o código do projeto');
    if(c.code.length<16)return toast('Código curto: gere um código longo (16+)');try{await cloudReq('POST','rpc/luminacut_push',{p_code:c.code,p_state:window.LuminaPlus?LuminaPlus.state():{}});$('cl-status').textContent='✅ Edição enviada p/ nuvem em '+new Date().toLocaleTimeString('pt-BR')}catch(e){$('cl-status').textContent='❌ '+e.message}};
   $('cl-pull').onclick=async()=>{save();const c=cfg();if(!c.code)return toast('Defina o código do projeto');
@@ -2099,7 +2102,7 @@ function applySnap(s){undoLock=true;try{const p=JSON.parse(s);if(p.caption&&type
  window.renderTimelineSelectables?.(true);window.LuminaPro?.persist()}catch(e){}setTimeout(()=>undoLock=false,100)}
 window.LuminaUndo={push:pushUndo,undo(){if(undo.length<2)return status('Nada para desfazer',100,'');redo.push(undo.pop());applySnap(undo[undo.length-1]);status('Desfeito',100,undo.length+' passos no histórico')},redo(){const s=redo.pop();if(!s)return status('Nada para refazer',100,'');undo.push(s);applySnap(s);status('Refeito',100,'')},depth:()=>undo.length};
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?LuminaUndo.redo():LuminaUndo.undo()}
- if(e.code==='Space'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!$('view-editor').classList.contains('hidden')){e.preventDefault();window.togglePlay?.()}});
+}); /* espaço tratado no listener de atalhos (evita play 2x) */
 setTimeout(pushUndo,800);
 // Pinch zoom timeline isolado + alças 44
 const tl=document.querySelector('.timeline-wrap')||$('timeline-wrap');
@@ -3705,7 +3708,7 @@ function volKeyGain(t){
  return 1;
 }
 setInterval(()=>{ // aplica keyframe na trilha principal sem brigar com fade/duck (multiplica)
- if(AU.src&&!AU.paused&&volKeys.length)AU.volume=Math.max(0,Math.min(1,AU.volume*volKeyGain(V.currentTime)+0.0001));
+ if(AU.src&&volKeys.length){if(AU.dataset.baseVol===undefined||AU.paused)AU.dataset.baseVol=AU.volume;if(!AU.paused)AU.volume=Math.max(0,Math.min(1,parseFloat(AU.dataset.baseVol)*volKeyGain(V.currentTime)))}
 },400);
 /* LUFS aproximado (RMS ponderado simples, declarado) */
 async function measureLUFS(){
