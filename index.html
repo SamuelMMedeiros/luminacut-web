@@ -2075,5 +2075,529 @@ window.LuminaConsenso={autosave,snap,undoDepth:()=>undo.length};
 })();
 </script>
 
+<!-- ===== Google Fotos-like: foto + vídeo + composição determinística (método HyperFrames, código próprio) ===== -->
+<style>
+#photo-frame{isolation:isolate}
+#gp-blurbg{position:absolute;inset:-6%;width:112%;height:112%;object-fit:cover;z-index:0;display:none}
+#photo-img{position:relative;z-index:1}
+#gp-vignette{position:absolute;inset:0;z-index:2;pointer-events:none;display:none}
+#gp-markup{position:absolute;inset:0;width:100%;height:100%;z-index:5;touch-action:none;display:none}
+#gp-frame{position:absolute;inset:0;z-index:8;pointer-events:none;display:none;box-sizing:border-box}
+#gp-collage{position:absolute;inset:0;z-index:3;display:none;gap:6px;padding:6px;box-sizing:border-box}
+.gp-cell{position:relative;overflow:hidden;background:#333;border-radius:8px;min-height:0;cursor:pointer}
+.gp-cell img{width:100%;height:100%;object-fit:cover;display:block}
+.gp-cell.sel{outline:3px solid #facc15;outline-offset:-3px}
+.gp-cell span{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
+#gp-crop{position:absolute;z-index:20;display:none;touch-action:none}
+#gp-crop .dim{position:absolute;background:rgba(0,0,0,.62);pointer-events:none}
+#gp-crop-box{position:absolute;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.6);cursor:move;touch-action:none;box-sizing:border-box}
+#gp-crop-box .grid{position:absolute;background:rgba(255,255,255,.55);pointer-events:none}
+.gp-h{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;touch-action:none;z-index:2;background:transparent;border:0;padding:0}
+.gp-h::after{content:"";position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);background:#fff;border:2px solid #111;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.gp-h[data-h="n"]::after,.gp-h[data-h="s"]::after{width:34px;height:12px;border-radius:999px}
+.gp-h[data-h="e"]::after,.gp-h[data-h="w"]::after{width:12px;height:34px;border-radius:999px}
+.gp-group{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#a3a3a3;margin-top:4px}
+.gp-trim{position:relative;height:64px;background:#262626;border-radius:12px;overflow:hidden;touch-action:none}
+.gp-trim .sel{position:absolute;top:0;bottom:0;background:rgba(250,204,21,.18);border-top:3px solid #facc15;border-bottom:3px solid #facc15;box-sizing:border-box}
+.gp-trim .th{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;touch-action:none;background:transparent;border:0;z-index:2}
+.gp-trim .th::after{content:"";position:absolute;left:50%;top:6px;bottom:6px;width:14px;transform:translateX(-50%);background:#facc15;border-radius:7px}
+.gp-trim .ph{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
+#gp-comp-title{position:absolute;left:6%;right:6%;bottom:18%;z-index:7;text-align:center;font-weight:900;color:#fff;text-shadow:0 3px 14px #000;pointer-events:none;display:none;line-height:1.15}
+</style>
+<script>
+(function(){"use strict";
+const $=id=>document.getElementById(id),frame=$('photo-frame'),img=$('photo-img');
+/* ---------- estado foto ---------- */
+function defaults(){const d={crop:{x:0,y:0,w:1,h:1},straighten:0,temp:0,tint:0,high:0,shadow:0,black:0,white:0,vib:0,sharp:0,vignette:0,blurBg:0,filterName:'',filterAmt:100,frameStyle:'none',frameW:18,frameColor:'#ffffff',collageOn:false,collageLayout:'2h',collageGap:6,collageRadius:8};
+ for(const k in d)if(photo[k]===undefined)photo[k]=d[k];return photo}
+defaults();
+let strokes=[],magicStrokes=[],collageCells=[],collageSel=0,markupMode=null,pen={color:'#facc15',size:6};
+const FILTERS={Normal:{},Vivo:{sat:45,con:10},Dinâmico:{sat:35,con:22,bri:4},Quente:{sepia:45,sat:25,bri:3},Frio:{hue:18,sat:15,bri:2},'P&B':{gray:100,con:12},Suave:{bri:8,con:-10,sat:-5},Cinema:{con:16,sat:-18,sepia:22},Retrô:{sepia:55,con:-6,bri:6,sat:-15},Neon:{sat:70,hue:-12,con:14}};
+function filterStr(p,amt){const k=(amt==null?100:amt)/100,g=v=>v*k;
+ const bri=(p.bri??100)+g(p.fBri||0)+g(p.high||0)*.25+g(p.white||0)*.2-g(p.black||0)*.15;
+ const con=(p.con??100)+g(p.fCon||0)+g(p.sharp||0)*.35-g(p.shadow||0)*.12;
+ const sat=Math.max(0,(p.sat??100)+g(p.fSat||0)+g(p.vib||0)*.6);
+ let s='brightness('+bri+'%) contrast('+con+'%) saturate('+sat+'%)';
+ const sep=g(p.fSepia||0)+Math.max(0,(p.temp||0))*.45; if(sep>0)s+=' sepia('+Math.min(100,sep)+'%)';
+ const hue=g(p.fHue||0)-(p.temp<0?Math.abs(p.temp)*.25:0)+(p.tint||0)*.3; if(hue)s+=' hue-rotate('+hue+'deg)';
+ const gray=g(p.fGray||0); if(gray>0)s+=' grayscale('+Math.min(100,gray)+'%)';
+ if(p.soft)s+=' blur('+p.soft+'px)';
+ return s}
+function photoFilter(){defaults();const f=FILTERS[photo.filterName]||{};
+ return filterStr({...photo,fBri:f.bri||0,fCon:f.con||0,fSat:f.sat||0,fSepia:f.sepia||0,fHue:f.hue||0,fGray:f.gray||0},photo.filterAmt)+(photo.filter?(' '+photo.filter):'')}
+/* ---------- camadas de prévia ---------- */
+const blurBg=document.createElement('img');blurBg.id='gp-blurbg';blurBg.alt='';frame.insertBefore(blurBg,img);
+const vig=document.createElement('div');vig.id='gp-vignette';frame.appendChild(vig);
+const collageEl=document.createElement('div');collageEl.id='gp-collage';frame.appendChild(collageEl);
+const markup=document.createElement('canvas');markup.id='gp-markup';markup.setAttribute('aria-label','Área de desenho sobre a foto');frame.appendChild(markup);
+const frameEl=document.createElement('div');frameEl.id='gp-frame';frame.appendChild(frameEl);
+const cropEl=document.createElement('div');cropEl.id='gp-crop';frame.appendChild(cropEl);
+function cropped(){const c=photo.crop;return c&&(c.x>0.001||c.y>0.001||c.w<0.999||c.h<0.999)}
+window.applyPhoto=function(){defaults();
+ img.style.filter=photoFilter();
+ const sc=1+Math.abs(photo.straighten)/90;
+ const tr='rotate('+(photo.rot+photo.straighten)+'deg) scaleX('+photo.flip+') scale('+sc+')';
+ if(cropped()&&currentPhotoTool!=='crop'){const c=photo.crop;
+  img.style.position='absolute';img.style.maxWidth='none';img.style.maxHeight='none';
+  img.style.width=(100/c.w)+'%';img.style.height=(100/c.h)+'%';img.style.objectFit='fill';
+  img.style.left=(-c.x/c.w*100)+'%';img.style.top=(-c.y/c.h*100)+'%';img.style.transform=tr;
+ }else{img.style.position='relative';img.style.left='';img.style.top='';img.style.width='';img.style.height='';
+  img.style.maxWidth='100%';img.style.maxHeight='100%';img.style.objectFit='contain';img.style.transform=tr}
+ frame.style.aspectRatio=currentPhotoTool==='crop'&&img.naturalWidth?(img.naturalWidth+'/'+img.naturalHeight):photo.ratio;
+ frame.style.background=photo.bg;
+ /* desfoque de fundo (retrato) */
+ if(photo.blurBg>0&&img.src&&!photo.collageOn){blurBg.src=img.src;blurBg.style.display='block';
+  blurBg.style.filter='blur('+photo.blurBg+'px) brightness(1.02)';
+  img.style.webkitMaskImage='radial-gradient(ellipse 72% 72% at 50% 46%,#000 58%,transparent 98%)';
+  img.style.maskImage=img.style.webkitMaskImage;
+ }else{blurBg.style.display='none';img.style.webkitMaskImage='';img.style.maskImage=''}
+ vig.style.display=photo.vignette>0?'block':'none';
+ vig.style.background='radial-gradient(ellipse at center,transparent '+(72-photo.vignette*.45)+'%,rgba(0,0,0,'+(photo.vignette/115)+') 100%)';
+ renderCollage();renderFrame();drawMarkup();
+ const tx=$('photo-text');if(tx){tx.textContent=photo.text;tx.style.color=photo.textColor;tx.style.fontSize=photo.textSize+'px'}
+ const st=$('photo-sticker');if(st)st.textContent=photo.sticker;
+ if(currentPhotoTool==='crop')requestAnimationFrame(layoutCrop)};
+function renderFrame(){defaults();const s=photo.frameStyle,w=photo.frameW;
+ if(s==='none'){frameEl.style.display='none';return}
+ frameEl.style.display='block';frameEl.style.border='';frameEl.style.boxShadow='';frameEl.style.borderRadius='16px';
+ if(s==='polaroid'){frameEl.style.border=w+'px solid '+photo.frameColor;frameEl.style.borderBottomWidth=(w*3.4)+'px'}
+ else if(s==='dupla'){frameEl.style.border=Math.max(3,w/3)+'px solid '+photo.frameColor;frameEl.style.boxShadow='inset 0 0 0 '+(w/2)+'px rgba(0,0,0,.0), inset 0 0 0 '+(w)+'px '+photo.frameColor}
+ else if(s==='arredondada'){frameEl.style.border=w+'px solid '+photo.frameColor;frameEl.style.borderRadius='42px'}
+ else frameEl.style.border=w+'px solid '+photo.frameColor}
+/* ---------- colagem ---------- */
+const LAYOUTS={'2h':{n:2,css:'grid-template-columns:1fr 1fr'},'2v':{n:2,css:'grid-template-rows:1fr 1fr'},
+ '3':{n:3,css:'grid-template-columns:1fr 1fr;grid-template-rows:1.2fr 1fr'},'4':{n:4,css:'grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr'},
+ 'destaque':{n:3,css:'grid-template-columns:1.6fr 1fr;grid-template-rows:1fr 1fr'}};
+function renderCollage(){defaults();
+ if(!photo.collageOn){collageEl.style.display='none';img.style.visibility='';return}
+ const L=LAYOUTS[photo.collageLayout]||LAYOUTS['2h'];
+ while(collageCells.length<L.n)collageCells.push(collageCells.length===0&&img.src?img.src:'');
+ collageEl.style.display='grid';collageEl.style.cssText+=';'+L.css;
+ collageEl.style.gap=photo.collageGap+'px';collageEl.style.padding=photo.collageGap+'px';collageEl.style.background=photo.bg;
+ img.style.visibility='hidden';
+ collageEl.innerHTML=collageCells.slice(0,L.n).map((src,i)=>
+  '<div class="gp-cell'+(i===collageSel?' sel':'')+'" data-cell="'+i+'" role="button" aria-label="Foto '+(i+1)+' da colagem" style="border-radius:'+photo.collageRadius+'px;'+(photo.collageLayout==='3'&&i===0?'grid-column:1/3;':'')+(photo.collageLayout==='destaque'&&i===0?'grid-row:1/3;':'')+'">'+
+  (src?'<img src="'+src+'" alt="">':'')+'<span>'+(i+1)+(src?'':' · toque p/ adicionar')+'</span></div>').join('');
+ collageEl.querySelectorAll('.gp-cell').forEach(c=>c.onclick=()=>{collageSel=+c.dataset.cell;renderCollage();
+  const b=$('photo-panel-body');if(b&&b.querySelector('#gp-collage-note'))b.querySelector('#gp-collage-note').textContent='Foto '+(collageSel+1)+' selecionada — toque em Adicionar/trocar.'})}
+const collageInput=document.createElement('input');collageInput.type='file';collageInput.accept='image/*';collageInput.multiple=true;collageInput.hidden=true;
+collageInput.setAttribute('aria-label','Adicionar fotos à colagem');document.body.appendChild(collageInput);
+collageInput.onchange=()=>{const fs=[...collageInput.files];if(!fs.length)return;
+ fs.forEach((f,i)=>{collageCells[collageSel+i]=URL.createObjectURL(f)});
+ collageSel=Math.min(collageSel+fs.length,(LAYOUTS[photo.collageLayout]?.n||2)-1);
+ photo.collageOn=true;applyPhoto();showToast(fs.length+' foto(s) na colagem')};
+/* ---------- janela de corte (galeria/Google Fotos) ---------- */
+let cropTmp=null,cropRatio=0; /* 0=livre, senão largura/altura */
+function imgRect(){const fr=frame.getBoundingClientRect(),ir=img.getBoundingClientRect();
+ return{x:ir.left-fr.left,y:ir.top-fr.top,w:ir.width,h:ir.height}}
+function openCrop(){if(!img.src||!img.naturalWidth){showToast('Importe uma foto primeiro');$('photo-input').click();return}
+ cropTmp={...photo.crop};cropEl.style.display='block';
+ cropEl.innerHTML='<div class="dim" data-d="t"></div><div class="dim" data-d="b"></div><div class="dim" data-d="l"></div><div class="dim" data-d="r"></div>'+
+ '<div id="gp-crop-box" role="group" aria-label="Área de corte — arraste para mover, alças para redimensionar">'+
+ [33.33,66.66].map(p=>'<span class="grid" style="left:'+p+'%;top:0;width:1px;height:100%"></span><span class="grid" style="top:'+p+'%;left:0;height:1px;width:100%"></span>').join('')+
+ ['nw','n','ne','e','se','s','sw','w'].map(h=>'<button class="gp-h" data-h="'+h+'" aria-label="Alça de corte '+h+'"></button>').join('')+'</div>';
+ const pos={nw:[0,0],n:[50,0],ne:[100,0],e:[100,50],se:[100,100],s:[50,100],sw:[0,100],w:[0,50]};
+ cropEl.querySelectorAll('.gp-h').forEach(h=>{h.style.left=pos[h.dataset.h][0]+'%';h.style.top=pos[h.dataset.h][1]+'%';
+  h.addEventListener('pointerdown',e=>cropDrag(e,h.dataset.h))});
+ $('gp-crop-box').addEventListener('pointerdown',e=>{if(!e.target.dataset.h)cropDrag(e,'move')});
+ requestAnimationFrame(layoutCrop)}
+function closeCrop(){cropEl.style.display='none';cropEl.innerHTML='';cropTmp=null}
+function layoutCrop(){if(!cropTmp||cropEl.style.display==='none')return;
+ const r=imgRect();cropEl.style.left=r.x+'px';cropEl.style.top=r.y+'px';cropEl.style.width=r.w+'px';cropEl.style.height=r.h+'px';
+ const c=cropTmp,box=$('gp-crop-box');if(!box)return;
+ box.style.left=c.x*100+'%';box.style.top=c.y*100+'%';box.style.width=c.w*100+'%';box.style.height=c.h*100+'%';
+ const dim=(d,l,t,w,h)=>{const el=cropEl.querySelector('[data-d="'+d+'"]');el.style.left=l+'%';el.style.top=t+'%';el.style.width=w+'%';el.style.height=h+'%'};
+ dim('t',0,0,100,c.y*100);dim('b',0,(c.y+c.h)*100,100,(1-c.y-c.h)*100);
+ dim('l',0,c.y*100,c.x*100,c.h*100);dim('r',(c.x+c.w)*100,c.y*100,(1-c.x-c.w)*100,c.h*100);
+ const info=$('gp-crop-info');if(info)info.textContent='Corte: '+Math.round(c.w*img.naturalWidth)+' × '+Math.round(c.h*img.naturalHeight)+' px · endireitar '+photo.straighten+'°'}
+function cropDrag(e,mode){e.preventDefault();e.stopPropagation();
+ const r=imgRect(),sx=e.clientX,sy=e.clientY,o={...cropTmp};
+ const mv=ev=>{const dx=(ev.clientX-sx)/r.w,dy=(ev.clientY-sy)/r.h;let c={...o};
+  if(mode==='move'){c.x=Math.min(1-c.w,Math.max(0,o.x+dx));c.y=Math.min(1-c.h,Math.max(0,o.y+dy))}
+  else{let x1=o.x,y1=o.y,x2=o.x+o.w,y2=o.y+o.h;
+   if(mode.includes('w'))x1=o.x+dx; if(mode.includes('e'))x2=o.x+o.w+dx;
+   if(mode.includes('n'))y1=o.y+dy; if(mode.includes('s'))y2=o.y+o.h+dy;
+   x1=Math.max(0,Math.min(x1,.92));y1=Math.max(0,Math.min(y1,.92));
+   x2=Math.min(1,Math.max(x2,x1+.08));y2=Math.min(1,Math.max(y2,y1+.08));
+   if(cropRatio>0){const nat=img.naturalWidth/img.naturalHeight;let w=x2-x1,h=w*nat/cropRatio;
+    if(mode.includes('n'))y1=y2-h;else y2=y1+h;
+    if(y1<0){y1=0;y2=h} if(y2>1){y2=1;y1=1-h;if(y1<0){y1=0;h=1;w=h*cropRatio/nat;if(mode.includes('w'))x1=x2-w;else x2=x1+w}}}
+   c={x:x1,y:y1,w:x2-x1,h:y2-y1}}
+  cropTmp=c;layoutCrop()};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up)}
+function setCropRatio(r,label){cropRatio=r;if(!cropTmp)return;
+ if(r>0){const nat=img.naturalWidth/img.naturalHeight;let w=cropTmp.w,h=w*nat/r;
+  if(h>1){h=1;w=h*r/nat} cropTmp.w=w;cropTmp.h=h;
+  cropTmp.x=Math.min(cropTmp.x,1-w);cropTmp.y=Math.min(cropTmp.y,1-h)}
+ layoutCrop();showToast('Proporção '+(label||'livre'))}
+function applyCrop(){if(!cropTmp)return;photo.crop={...cropTmp};
+ const a=(cropTmp.w*img.naturalWidth)/(cropTmp.h*img.naturalHeight);
+ photo.ratio=a.toFixed(4)+'/1';closeCrop();applyPhoto();showToast('Corte aplicado')}
+window.gpCrop={open:openCrop,apply:applyCrop,ratio:setCropRatio,
+ reset(){cropTmp={x:0,y:0,w:1,h:1};photo.straighten=0;layoutCrop();applyPhoto()},
+ cancel(){closeCrop();selectPhotoTool('adjust')}};
+addEventListener('resize',()=>{layoutCrop();sizeMarkup()});
+/* ---------- marcar/desenhar + borracha mágica local ---------- */
+function sizeMarkup(){const r=frame.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);
+ markup.width=Math.max(2,Math.round(r.width*d));markup.height=Math.max(2,Math.round(r.height*d));drawMarkup()}
+function drawMarkup(){const c=markup.getContext('2d');if(!markup.width)return;
+ c.clearRect(0,0,markup.width,markup.height);c.lineCap='round';c.lineJoin='round';
+ const draw=(s,style)=>{if(s.pts.length<1)return;c.strokeStyle=style;c.lineWidth=s.size/100*markup.width;
+  c.beginPath();s.pts.forEach((p,i)=>i?c.lineTo(p[0]*markup.width,p[1]*markup.height):c.moveTo(p[0]*markup.width,p[1]*markup.height));
+  if(s.pts.length===1)c.lineTo(s.pts[0][0]*markup.width+1,s.pts[0][1]*markup.height);c.stroke()};
+ strokes.forEach(s=>draw(s,s.color));
+ magicStrokes.forEach(s=>draw(s,'rgba(239,68,68,.55)'))}
+markup.addEventListener('pointerdown',e=>{if(!markupMode)return;e.preventDefault();
+ const r=frame.getBoundingClientRect(),pt=ev=>[Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(ev.clientY-r.top)/r.height))];
+ const s={pts:[pt(e)],color:pen.color,size:pen.size};
+ (markupMode==='magic'?magicStrokes:strokes).push(s);drawMarkup();
+ const mv=ev=>{s.pts.push(pt(ev));drawMarkup()};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);refreshStrokeList()};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+function refreshStrokeList(){const el=$('gp-strokes');if(!el)return;
+ el.innerHTML=strokes.map((s,i)=>'<button class="sheet-chip" onclick="gpDelStroke('+i+')" aria-label="Excluir traço '+(i+1)+'">Traço '+(i+1)+' ✕</button>').join('')+
+  (magicStrokes.length?'<span class="sheet-note">'+magicStrokes.length+' área(s) da borracha marcadas</span>':'')}
+window.gpDelStroke=i=>{strokes.splice(i,1);drawMarkup();refreshStrokeList()};
+function applyMagic(){if(!magicStrokes.length){showToast('Pinte sobre o que quer apagar');return}
+ if(!img.naturalWidth)return;
+ const W=img.naturalWidth,H=img.naturalHeight,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+ const c=cv.getContext('2d');c.drawImage(img,0,0,W,H);
+ /* preenchimento local: versão borrada/escalada da própria foto recortada nas áreas pintadas */
+ const blur=document.createElement('canvas');const bw=Math.max(8,Math.round(W/24)),bh=Math.max(8,Math.round(H/24));
+ blur.width=bw;blur.height=bh;blur.getContext('2d').drawImage(img,0,0,bw,bh);
+ c.save();c.beginPath();
+ magicStrokes.forEach(s=>{c.lineWidth=s.size/100*W;c.lineCap='round';c.lineJoin='round';
+  s.pts.forEach((p,i)=>i?c.lineTo(p[0]*W,p[1]*H):c.moveTo(p[0]*W,p[1]*H))});
+ c.strokeStyle='#000';c.stroke();c.clip();
+ c.imageSmoothingEnabled=true;c.drawImage(blur,0,0,W,H);c.restore();
+ img.src=cv.toDataURL('image/png');magicStrokes=[];photo.crop={x:0,y:0,w:1,h:1};
+ img.onload=()=>{applyPhoto();drawMarkup();refreshStrokeList()};
+ showToast('Borracha mágica aplicada (preenchimento local, sem IA de servidor)')}
+window.gpMagic={apply:applyMagic,clear(){magicStrokes=[];drawMarkup();refreshStrokeList()}};
+/* ---------- aprimorar (análise local) ---------- */
+function analyze(imgEl){try{const cv=document.createElement('canvas');cv.width=64;cv.height=64;
+ const c=cv.getContext('2d');c.drawImage(imgEl,0,0,64,64);const d=c.getImageData(0,0,64,64).data;
+ let lum=0,sat=0,n=0;for(let i=0;i<d.length;i+=16){const r=d[i],g=d[i+1],b=d[i+2];
+  lum+=(r+g+b)/3;sat+=(Math.max(r,g,b)-Math.min(r,g,b));n++}
+ lum/=n;sat/=n;
+ return{bri:Math.round(Math.min(128,Math.max(88,100+(128-lum)*.22))),
+  con:Math.round(Math.min(135,Math.max(100,112+(90-sat)*.12))),
+  sat:Math.round(Math.min(150,Math.max(105,128-sat*.25)))}}
+ catch(e){return{bri:108,con:112,sat:125}}}
+window.gpEnhance=function(kind){if(kind==='auto'&&img.naturalWidth){const a=analyze(img);
+   photo.bri=a.bri;photo.con=a.con;photo.sat=a.sat;photo.sharp=18;photo.vib=14}
+ else if(kind==='dinamico'){photo.con=122;photo.sat=138;photo.vib=25;photo.sharp=22;photo.vignette=18}
+ else if(kind==='quente'){photo.temp=38;photo.sat=118;photo.bri=106}
+ else if(kind==='frio'){photo.temp=-34;photo.sat=112;photo.con=110}
+ else if(kind==='retrato'){photo.blurBg=14;photo.soft=.6;photo.bri=108;photo.sat=112}
+ else if(kind==='desfazer'){photo.bri=100;photo.con=100;photo.sat=100;photo.temp=0;photo.vib=0;photo.sharp=0;photo.vignette=0;photo.blurBg=0;photo.soft=0}
+ applyPhoto();showToast('Aprimorar: '+kind)};
+/* ---------- ferramentas de foto ---------- */
+ICONS.pen='<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/>';
+ICONS.frame='<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1"/>';
+ICONS.eraser='<path d="M7 20h13M5 15l8.5-9.5a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L13 18H8z"/>';
+const NEW_TOOLS=[['enhance','Aprimorar','enhance'],['markup','Marcar','pen'],['collage','Colagem','grid'],['frame','Moldura','frame']];
+NEW_TOOLS.forEach(t=>{if(!PHOTO_TOOLS.some(x=>x[0]===t[0]))PHOTO_TOOLS.push(t)});
+const ORDER=['enhance','crop','adjust','filters','retouch','markup','text','sticker','collage','frame','bg','layers'];
+PHOTO_TOOLS.sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0]));
+const range=(label,min,max,val,expr,step)=>'<label>'+label+' <b>'+val+'</b><input type="range" min="'+min+'" max="'+max+'" step="'+(step||1)+'" value="'+val+'" oninput="'+expr+';this.previousElementSibling.textContent=this.value"></label>';
+const pr=(label,min,max,key,step)=>range(label,min,max,photo[key],'photo.'+key+'=+this.value;applyPhoto()',step);
+function panel(tool){const t=$('photo-panel-title'),b=$('photo-panel-body');defaults();
+ document.querySelectorAll('#photo-toolbar button').forEach(x=>x.classList.toggle('on',x.dataset.ptool===tool));
+ markupMode=tool==='markup'?'draw':(tool==='retouch'?'magic':null);
+ markup.style.display=markupMode?'block':'none';
+ if(markupMode)requestAnimationFrame(sizeMarkup);
+ if(tool!=='crop')closeCrop();
+ if(tool==='enhance'){t.textContent='Aprimorar';
+  b.innerHTML='<div class="controls"><div class="row">'+
+  [['auto','✦ Automático'],['dinamico','Dinâmico'],['quente','Quente'],['frio','Frio'],['retrato','Retrato'],['desfazer','Desfazer']]
+  .map(x=>'<button class="sheet-chip" onclick="gpEnhance(\''+x[0]+'\')">'+x[1]+'</button>').join('')+
+  '</div><p class="sheet-note">Automático analisa luz e cor da própria foto no aparelho e ajusta na hora, igual à sugestão do Google Fotos.</p></div>'}
+ else if(tool==='crop'){t.textContent='Cortar';
+  b.innerHTML='<div class="controls"><div class="row">'+
+  [['Livre',0],['Original',-1],['1:1',1],['4:5',4/5],['3:4',3/4],['9:16',9/16],['16:9',16/9],['3:2',3/2]]
+  .map(r=>'<button class="sheet-chip" onclick="gpCrop.ratio('+(r[1]===-1?'imgNat()':r[1])+',\''+r[0]+'\')">'+r[0]+'</button>').join('')+
+  '</div>'+range('Endireitar (°)',-45,45,photo.straighten,'photo.straighten=+this.value;applyPhoto()',0.5)+
+  '<div class="row"><button class="sheet-chip" onclick="photo.rot=(photo.rot-90+360)%360;applyPhoto()">⟲ Girar</button>'+
+  '<button class="sheet-chip" onclick="photo.rot=(photo.rot+90)%360;applyPhoto()">⟳ Girar</button>'+
+  '<button class="sheet-chip" onclick="photo.flip*=-1;applyPhoto()">Espelhar</button>'+
+  '<button class="sheet-chip" onclick="gpCrop.reset()">Redefinir</button></div>'+
+  '<p class="sheet-note" id="gp-crop-info">Arraste as alças brancas; grade de terços igual à galeria.</p>'+
+  '<div class="row"><button class="sheet-chip on" onclick="gpCrop.apply()">Aplicar corte</button>'+
+  '<button class="sheet-chip" onclick="gpCrop.cancel()">Cancelar</button></div></div>';
+  applyPhoto();openCrop()}
+ else if(tool==='adjust'){t.textContent='Ajustar';
+  b.innerHTML='<div class="controls"><span class="gp-group">Luz</span>'+
+  pr('Brilho',50,150,'bri')+pr('Contraste',50,150,'con')+pr('Destaques',-100,100,'high')+
+  pr('Sombras',-100,100,'shadow')+pr('Brancos',-100,100,'white')+pr('Pretos',-100,100,'black')+
+  '<span class="gp-group">Cor</span>'+pr('Saturação',0,200,'sat')+pr('Vibração',-100,100,'vib')+
+  pr('Temperatura',-100,100,'temp')+pr('Matiz',-100,100,'tint')+
+  '<span class="gp-group">Detalhes</span>'+pr('Nitidez',0,100,'sharp')+pr('Suavizar / ruído',0,3,'soft',0.2)+
+  pr('Vinheta',0,100,'vignette')+
+  '<button class="sheet-chip" onclick="gpEnhance(\'desfazer\');selectPhotoTool(\'adjust\')">Desfazer ajustes</button></div>'}
+ else if(tool==='filters'){t.textContent='Filtros';
+  b.innerHTML='<div class="controls"><div class="row">'+Object.keys(FILTERS).map(n=>
+   '<button class="sheet-chip'+(photo.filterName===n?' on':'')+'" onclick="photo.filterName=\''+n+'\';photo.filter=\'\';applyPhoto();selectPhotoTool(\'filters\')">'+n+'</button>').join('')+
+  '</div>'+pr('Intensidade do filtro',0,100,'filterAmt')+'</div>'}
+ else if(tool==='retouch'){t.textContent='Retoque';
+  b.innerHTML='<div class="controls"><span class="gp-group">Desfoque de fundo</span>'+
+  pr('Intensidade do desfoque',0,30,'blurBg')+
+  '<span class="gp-group">Borracha mágica</span>'+
+  range('Tamanho do pincel',2,30,pen.size,'gpPenSize(+this.value)')+
+  '<p class="sheet-note">Pinte de vermelho sobre o objeto/pessoa que quer apagar e toque Aplicar. Preenchimento local com a própria foto — sem IA de servidor, funciona melhor em fundos simples.</p>'+
+  '<div class="row"><button class="sheet-chip on" onclick="gpMagic.apply()">Aplicar borracha</button>'+
+  '<button class="sheet-chip" onclick="gpMagic.clear()">Limpar marcação</button></div>'+
+  '<span class="gp-group">Pele</span>'+pr('Suavizar',0,3,'soft',0.2)+pr('Brilho',80,140,'bri')+
+  '<div class="row" id="gp-strokes"></div></div>';refreshStrokeList()}
+ else if(tool==='markup'){t.textContent='Marcar / desenhar';
+  b.innerHTML='<div class="controls"><label>Cor da caneta<input type="color" value="'+pen.color+'" oninput="gpPenColor(this.value)"></label>'+
+  range('Espessura',1,20,pen.size,'gpPenSize(+this.value)')+
+  '<p class="sheet-note">Desenhe direto na foto. Cada traço é selecionável abaixo para excluir.</p>'+
+  '<div class="row" id="gp-strokes"></div>'+
+  '<button class="sheet-chip" onclick="gpClearStrokes()">Apagar todos os traços</button></div>';refreshStrokeList()}
+ else if(tool==='collage'){t.textContent='Colagem';
+  b.innerHTML='<div class="controls"><div class="row">'+
+  [['2h','2 lado a lado'],['2v','2 empilhadas'],['3','3 fotos'],['4','4 grade'],['destaque','Destaque + 2']]
+  .map(l=>'<button class="sheet-chip'+(photo.collageLayout===l[0]?' on':'')+'" onclick="gpCollageLayout(\''+l[0]+'\')">'+l[1]+'</button>').join('')+
+  '</div><p class="sheet-note" id="gp-collage-note">Toque numa foto da colagem para selecionar; depois adicione/troque.</p>'+
+  '<div class="row"><button class="sheet-chip on" onclick="gpCollageAdd()">Adicionar / trocar foto</button>'+
+  '<button class="sheet-chip" onclick="gpCollageOff()">Sair da colagem</button></div>'+
+  pr('Espaçamento',0,28,'collageGap')+pr('Cantos arredondados',0,36,'collageRadius')+
+  '<label>Cor entre as fotos<input type="color" value="'+photo.bg+'" oninput="photo.bg=this.value;applyPhoto()"></label></div>';
+  photo.collageOn=true;applyPhoto()}
+ else if(tool==='frame'){t.textContent='Moldura';
+  b.innerHTML='<div class="controls"><div class="row">'+
+  [['none','Nenhuma'],['branca','Clássica'],['polaroid','Polaroid'],['dupla','Dupla'],['arredondada','Arredondada']]
+  .map(f=>'<button class="sheet-chip'+(photo.frameStyle===f[0]?' on':'')+'" onclick="photo.frameStyle=\''+f[0]+'\';applyPhoto();selectPhotoTool(\'frame\')">'+f[1]+'</button>').join('')+
+  '</div>'+pr('Largura da moldura',2,60,'frameW')+
+  '<label>Cor da moldura<input type="color" value="'+photo.frameColor+'" oninput="photo.frameColor=this.value;applyPhoto()"></label></div>'}
+ else return false;
+ applyPhoto();return true}
+window.imgNat=()=>img.naturalWidth&&img.naturalHeight?img.naturalWidth/img.naturalHeight:1;
+window.gpPenSize=v=>{pen.size=v};window.gpPenColor=v=>{pen.color=v};
+window.gpClearStrokes=()=>{strokes=[];drawMarkup();refreshStrokeList()};
+window.gpCollageLayout=l=>{photo.collageLayout=l;photo.collageOn=true;applyPhoto();selectPhotoTool('collage')};
+window.gpCollageAdd=()=>collageInput.click();
+window.gpCollageOff=()=>{photo.collageOn=false;applyPhoto();selectPhotoTool('adjust')};
+const prevSPT=window.selectPhotoTool;
+window.selectPhotoTool=function(tool){currentPhotoTool=tool;
+ if(['enhance','crop','adjust','filters','retouch','markup','collage','frame'].includes(tool)){panel(tool);return}
+ markupMode=null;markup.style.display='none';closeCrop();return prevSPT(tool)};
+/* foto nova: limpa corte/traços/colagem */
+$('photo-input').addEventListener('change',()=>{photo.crop={x:0,y:0,w:1,h:1};photo.straighten=0;photo.rot=0;photo.flip=1;
+ photo.collageOn=false;strokes=[];magicStrokes=[];collageCells=[];collageSel=0});
+/* ---------- salvar PNG com tudo ---------- */
+window.exportPhoto=function(){defaults();
+ if(!img.src&&!photo.collageOn){showToast('Importe uma foto primeiro');$('photo-input').click();return}
+ const [ra,rb]=photo.ratio.split('/').map(Number);let W=1080,H=Math.round(1080*(rb||1)/(ra||1));
+ if(H>1920){H=1920;W=Math.round(H*(ra||1)/(rb||1))}
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+ c.fillStyle=photo.bg;c.fillRect(0,0,W,H);
+ if(photo.collageOn){const L=LAYOUTS[photo.collageLayout]||LAYOUTS['2h'],gap=photo.collageGap/520*W;
+  const cells=collageCells.slice(0,L.n);let done=0;
+  const rects=collageRects(photo.collageLayout,W,H,gap);
+  cells.forEach((src,i)=>{if(!src){if(++done===cells.length)finish();return}
+   const im=new Image();im.onload=()=>{const r=rects[i];c.save();roundRect(c,r.x,r.y,r.w,r.h,photo.collageRadius/520*W);c.clip();
+    c.filter=photoFilter();cover(c,im,r.x,r.y,r.w,r.h);c.restore();if(++done===cells.length)finish()};
+   im.onerror=()=>{if(++done===cells.length)finish()};im.src=src});
+  if(!cells.length)finish();
+ }else{
+  const cr=photo.crop,sx=cr.x*img.naturalWidth,sy=cr.y*img.naturalHeight,sw=cr.w*img.naturalWidth,sh=cr.h*img.naturalHeight;
+  if(photo.blurBg>0){c.save();c.filter='blur('+(photo.blurBg*2)+'px)';cover(c,img,-W*.06,-H*.06,W*1.12,H*1.12);c.restore()}
+  c.save();c.translate(W/2,H/2);c.rotate((photo.rot+photo.straighten)*Math.PI/180);c.scale(photo.flip*(1+Math.abs(photo.straighten)/90),1+Math.abs(photo.straighten)/90);
+  c.filter=photoFilter();
+  if(photo.blurBg>0){c.beginPath();c.ellipse(0,-H*.04,W*.38,H*.38,0,0,7);c.clip()}
+  c.drawImage(img,sx,sy,sw,sh,-W/2,-H/2,W,H);c.restore();c.filter='none';
+  finish()}
+ function finish(){
+  if(photo.vignette>0){const g=c.createRadialGradient(W/2,H/2,Math.min(W,H)*.32,W/2,H/2,Math.max(W,H)*.72);
+   g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,'+(photo.vignette/115)+')');
+   c.fillStyle=g;c.fillRect(0,0,W,H)}
+  /* traços de marcação */
+  c.lineCap='round';c.lineJoin='round';
+  strokes.forEach(s=>{c.strokeStyle=s.color;c.lineWidth=s.size/100*W;c.beginPath();
+   s.pts.forEach((p,i)=>i?c.lineTo(p[0]*W,p[1]*H):c.moveTo(p[0]*W,p[1]*H));c.stroke()});
+  if(window.drawOvEls)drawOvEls(c,W,H,'photo');
+  /* moldura */
+  if(photo.frameStyle!=='none'){const w=photo.frameW/520*W;c.strokeStyle=photo.frameColor;
+   if(photo.frameStyle==='polaroid'){c.fillStyle=photo.frameColor;
+    c.fillRect(0,0,W,w);c.fillRect(0,H-w*3.4,W,w*3.4);c.fillRect(0,0,w,H);c.fillRect(W-w,0,w,H)}
+   else if(photo.frameStyle==='dupla'){c.lineWidth=Math.max(3,w/3);c.strokeRect(w/6,w/6,W-w/3,H-w/3);
+    c.lineWidth=w/2;c.strokeRect(w*.75,w*.75,W-w*1.5,H-w*1.5)}
+   else{c.lineWidth=w;if(photo.frameStyle==='arredondada'){roundRect(c,w/2,w/2,W-w,H-w,42/520*W);c.stroke()}
+    else c.strokeRect(w/2,w/2,W-w,H-w)}}
+  cv.toBlob(bl=>{dl(URL.createObjectURL(bl),'luminacut-foto.png');showToast('Foto salva em PNG com corte, ajustes e elementos')},'image/png')}
+ function cover(c,im,x,y,w,h){const sc=Math.max(w/im.naturalWidth,h/im.naturalHeight);
+  c.drawImage(im,x+(w-im.naturalWidth*sc)/2,y+(h-im.naturalHeight*sc)/2,im.naturalWidth*sc,im.naturalHeight*sc)}
+ function roundRect(c,x,y,w,h,r){r=Math.min(r,w/2,h/2);c.beginPath();c.moveTo(x+r,y);
+  c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+ function collageRects(layout,W,H,g){const iw=W-g*2,ih=H-g*2;
+  if(layout==='2h')return[{x:g,y:g,w:(iw-g)/2,h:ih},{x:g+(iw+g)/2,y:g,w:(iw-g)/2,h:ih}];
+  if(layout==='2v')return[{x:g,y:g,w:iw,h:(ih-g)/2},{x:g,y:g+(ih+g)/2,w:iw,h:(ih-g)/2}];
+  if(layout==='4'){const w=(iw-g)/2,h=(ih-g)/2;return[0,1,2,3].map(i=>({x:g+(i%2)*(w+g),y:g+Math.floor(i/2)*(h+g),w,h}))}
+  if(layout==='destaque'){const w1=iw*.62,w2=iw-w1-g,h=(ih-g)/2;
+   return[{x:g,y:g,w:w1,h:ih},{x:g+w1+g,y:g,w:w2,h},{x:g+w1+g,y:g+h+g,w:w2,h}]}
+  const h1=ih*.55,h2=ih-h1-g,w=(iw-g)/2;
+  return[{x:g,y:g,w:iw,h:h1},{x:g,y:g+h1+g,w,h:h2},{x:g+w+g,y:g+h1+g,w,h:h2}]}};
+/* ================= VÍDEO (Google Fotos) ================= */
+const vc=$('video-canvas');
+let vAdj={temp:0,vib:0,sharp:0,vignette:0,filterAmt:100,filterName:''};
+let stab={on:false,strength:60,keys:[],raf:0};
+function vFilter(){const f=FILTERS[vAdj.filterName]||{};
+ return filterStr({bri:adjust.bri,con:adjust.con,sat:adjust.sat,temp:vAdj.temp,vib:vAdj.vib,sharp:vAdj.sharp,
+  fBri:f.bri||0,fCon:f.con||0,fSat:f.sat||0,fSepia:f.sepia||0,fHue:f.hue||0,fGray:f.gray||0},vAdj.filterAmt)}
+const prevApplyVisual=window.applyVisual;
+window.applyVisual=function(){prevApplyVisual();
+ if(vAdj.filterName||vAdj.temp||vAdj.vib||vAdj.sharp)V.style.filter=vFilter();
+ vc.style.boxShadow=vAdj.vignette>0?'inset 0 0 '+(60+vAdj.vignette*2)+'px rgba(0,0,0,'+(vAdj.vignette/130)+')':''};
+/* botões novos na barra do editor de vídeo */
+[['gfotos','Corte','scissors'],['comp','Composição','sparkles']].forEach(t=>{
+ if($('tbtn-'+t[0]))return;const b=document.createElement('button');b.id='tbtn-'+t[0];
+ b.setAttribute('aria-label',t[1]);b.innerHTML=icon(t[2])+'<span>'+t[1]+'</span>';
+ b.onclick=()=>selectTool(t[0]);$('editor-toolbar').prepend(b)});
+function trimWindowHTML(){return '<div class="gp-trim" id="gp-trim" aria-label="Janela de corte do vídeo">'+
+ '<div class="sel" id="gp-trim-sel"></div><div class="ph" id="gp-trim-ph"></div>'+
+ '<button class="th" id="gp-th-start" aria-label="Alça de início do corte"></button>'+
+ '<button class="th" id="gp-th-end" aria-label="Alça de fim do corte"></button></div>'+
+ '<p class="sheet-note" id="gp-trim-info"></p>'}
+function layoutTrim(){const el=$('gp-trim');if(!el)return;const dur=V.duration||0;
+ const a=dur?trim.start/dur*100:0,b=dur?(trim.end||dur)/dur*100:100;
+ $('gp-trim-sel').style.left=a+'%';$('gp-trim-sel').style.width=(b-a)+'%';
+ $('gp-th-start').style.left=a+'%';$('gp-th-end').style.left=b+'%';
+ $('gp-trim-ph').style.left=(dur?V.currentTime/dur*100:0)+'%';
+ $('gp-trim-info').textContent='Trecho: '+trim.start.toFixed(1)+'s → '+(trim.end||dur).toFixed(1)+'s ('+Math.max(0,(trim.end||dur)-trim.start).toFixed(1)+'s) — arraste as alças amarelas, igual à galeria.'}
+function bindTrim(){const el=$('gp-trim');if(!el)return;
+ const drag=(id,which)=>{const h=$(id);h.addEventListener('pointerdown',e=>{e.preventDefault();
+  const r=el.getBoundingClientRect(),dur=V.duration||0;if(!dur){showToast('Importe um vídeo primeiro');return}
+  const mv=ev=>{const t=Math.min(dur,Math.max(0,(ev.clientX-r.left)/r.width*dur));
+   if(which==='start')trim.start=Math.min(t,(trim.end||dur)-.1);else trim.end=Math.max(t,trim.start+.1);
+   V.currentTime=which==='start'?trim.start:Math.max(trim.start,trim.end-.05);
+   updateTrimMarks();layoutTrim();saveLocal()};
+  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up)})};
+ drag('gp-th-start','start');drag('gp-th-end','end');
+ el.addEventListener('pointerdown',e=>{if(e.target.classList.contains('th'))return;
+  const r=el.getBoundingClientRect(),dur=V.duration||0;if(dur)V.currentTime=(e.clientX-r.left)/r.width*dur;layoutTrim()});
+ layoutTrim()}
+V.addEventListener('timeupdate',()=>{layoutTrim();compTick()});
+/* estabilizar: estima deslocamento entre quadros e compensa suavizado */
+async function analyzeStab(){if(!V.src||!V.duration){showToast('Importe um vídeo primeiro');return}
+ showToast('Estabilizando: analisando movimento…');
+ const wasT=V.currentTime;V.pause();
+ const cv=document.createElement('canvas');cv.width=64;cv.height=36;const c=cv.getContext('2d',{willReadFrequently:true});
+ const grab=()=>{c.drawImage(V,0,0,64,36);const d=c.getImageData(0,0,64,36).data;const g=new Float32Array(64*36);
+  for(let i=0;i<g.length;i++)g[i]=(d[i*4]+d[i*4+1]+d[i*4+2])/3;return g};
+ const seek=t=>new Promise(r=>{const h=()=>{V.removeEventListener('seeked',h);r()};
+  V.addEventListener('seeked',h);V.currentTime=t;setTimeout(r,600)});
+ const start=trim.start||0,end=trim.end||V.duration,step=Math.max(.08,(end-start)/120);
+ let prev=null,keys=[],cx=0,cy=0;
+ for(let t=start;t<=end;t+=step){await seek(t);const g=grab();
+  if(prev){let best=1e18,bx=0,by=0;
+   for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){let s=0;
+    for(let y=6;y<30;y+=2)for(let x=6;x<58;x+=2){const a=prev[y*64+x],b=g[(y+dy)*64+(x+dx)];s+=(a-b)*(a-b)}
+    if(s<best){best=s;bx=dx;by=dy}}
+   cx+=bx;cy+=by}
+  keys.push({t,x:cx,y:cy});prev=g}
+ /* trajetória suavizada (média móvel) -> compensação = suave - real */
+ const R=4;stab.keys=keys.map((k,i)=>{let sx=0,sy=0,n=0;
+  for(let j=Math.max(0,i-R);j<=Math.min(keys.length-1,i+R);j++){sx+=keys[j].x;sy+=keys[j].y;n++}
+  return{t:k.t,dx:(sx/n-k.x),dy:(sy/n-k.y)}});
+ V.currentTime=wasT;stab.on=true;stabLoop();
+ showToast('Estabilização pronta ('+keys.length+' quadros analisados) — confira no play')}
+function stabLoop(){cancelAnimationFrame(stab.raf);
+ const tick=()=>{if(!stab.on)return;
+  const k=stab.keys.reduce((a,b)=>Math.abs(b.t-V.currentTime)<Math.abs(a.t-V.currentTime)?b:a,stab.keys[0]||{dx:0,dy:0});
+  const s=stab.strength/100,zoom=Math.max(fx.zoom,100+stab.strength*.16);
+  V.style.transform='scale('+(zoom/100)+') rotate('+fx.rot+'deg) translate('+(k.dx*s*1.4)+'px,'+(k.dy*s*1.4)+'px)';
+  stab.raf=requestAnimationFrame(tick)};tick()}
+window.gpStab={analyze:analyzeStab,toggle(){stab.on=!stab.on;
+  if(stab.on&&stab.keys.length)stabLoop();else{cancelAnimationFrame(stab.raf);applyVisual()}
+  showToast('Estabilizar '+(stab.on?'ligado':'desligado'));selectTool('gfotos')},
+ strength(v){stab.strength=v;if(stab.on)stabLoop()}};
+/* composição determinística (método HyperFrames: HTML + tempos, quadro = função do tempo; código próprio) */
+let comp={title:'Título da composição',start:0,dur:3,style:'pop'};
+const compEl=document.createElement('div');compEl.id='gp-comp-title';vc.appendChild(compEl);
+function compTick(){const t=V.currentTime-comp.start;
+ if(t<0||t>comp.dur||!comp.title){compEl.style.display='none';return}
+ const p=t/comp.dur;compEl.style.display='block';compEl.textContent=comp.title;
+ compEl.style.fontSize=(comp.style==='grande'?40:30)+'px';
+ if(comp.style==='pop'){const s=p<.18?.6+p/.18*.45:1.05-Math.max(0,p-.18)*.06;
+  compEl.style.transform='scale('+s+')';compEl.style.opacity=p>.85?String(1-(p-.85)/.15):'1'}
+ else if(comp.style==='sobe'){compEl.style.transform='translateY('+((1-Math.min(1,p*3))*36)+'px)';
+  compEl.style.opacity=String(Math.min(1,p*3)*(p>.85?1-(p-.85)/.15:1))}
+ else{compEl.style.transform='none';compEl.style.opacity=String(Math.min(1,p*4))}}
+window.gpComp={set(k,v){comp[k]=k==='title'||k==='style'?v:+v;compTick()},
+ download(){const html='<!DOCTYPE html>\n<html lang="pt-BR"><head><meta charset="utf-8"><title>Composição LuminaCut</title>'+
+ '<style>body{margin:0;background:#000;color:#fff;font-family:system-ui}.stage{position:relative;width:1080px;height:1920px;overflow:hidden}'+
+ '.clip{position:absolute;left:6%;right:6%;bottom:18%;text-align:center;font-size:84px;font-weight:900}</style></head><body>'+
+ '<!-- Composição determinística gerada pelo LuminaCut: tempos em data-start/data-duration, animação é função do tempo (seekable). Método inspirado no HyperFrames (Apache-2.0); nenhum código copiado. -->'+
+ '<main class="stage" data-width="1080" data-height="1920">'+
+ '<section class="clip" data-track="titulo" data-start="'+comp.start+'" data-duration="'+comp.dur+'" data-style="'+comp.style+'">'+
+ comp.title.replace(/</g,'&lt;')+'</section>'+
+ '<section class="clip" data-track="legenda" data-start="'+(trim.start||0)+'" data-duration="'+Math.max(0,(trim.end||V.duration||0)-(trim.start||0)).toFixed(2)+'">'+
+ (caption.text||'').replace(/</g,'&lt;')+'</section></main></body></html>';
+  dl(URL.createObjectURL(new Blob([html],{type:'text/html'})),'luminacut-composicao.html');
+  showToast('Composição HTML baixada (tempos determinísticos)')}};
+function videoPanel(tool){const t=$('tool-panel-title'),b=$('tool-panel-body');
+ $('tool-sheet').classList.remove('hidden');
+ document.querySelectorAll('#editor-toolbar button').forEach(x=>x.classList.toggle('on',x.id==='tbtn-'+tool));
+ if(tool==='gfotos'){t.textContent='Corte e estabilizar (Google Fotos)';
+  b.innerHTML='<div class="controls"><span class="gp-group">Janela de corte</span>'+trimWindowHTML()+
+  '<div class="row"><button class="sheet-chip" onclick="markTrim(\'start\')">Início aqui</button>'+
+  '<button class="sheet-chip" onclick="markTrim(\'end\')">Fim aqui</button>'+
+  '<button class="sheet-chip" onclick="trim={start:0,end:V.duration||0};updateTrimMarks();selectTool(\'gfotos\')">Trecho inteiro</button></div>'+
+  '<span class="gp-group">Cortar quadro / girar</span><div class="row">'+
+  ['9:16','16:9','1:1','4:5'].map(r=>'<button class="sheet-chip'+(aspect===r?' on':'')+'" onclick="setAspect(\''+r+'\');fx.zoom=118;applyVisual();selectTool(\'gfotos\')">'+r+'</button>').join('')+
+  '<button class="sheet-chip" onclick="fx.rot=(fx.rot+90)%360;applyVisual()">⟳ Girar 90°</button>'+
+  '<button class="sheet-chip" onclick="fx.zoom=100;fx.rot=0;applyVisual();selectTool(\'gfotos\')">Redefinir quadro</button></div>'+
+  range('Endireitar (°)',-15,15,fx.rot,'fx.rot=+this.value;applyVisual()',0.5)+
+  '<span class="gp-group">Estabilizar</span>'+
+  '<div class="row"><button class="sheet-chip on" onclick="gpStab.analyze()">Analisar e estabilizar</button>'+
+  '<button class="sheet-chip" onclick="gpStab.toggle()">'+(stab.on?'Desligar':'Ligar')+' estabilização</button></div>'+
+  range('Força da estabilização',0,100,stab.strength,'gpStab.strength(+this.value)')+
+  '<p class="sheet-note">Análise local quadro a quadro compensa o tremido na prévia com zoom de margem. Limite declarado: a exportação atual ainda não aplica a compensação — confira antes de exportar.</p></div>';
+  bindTrim();return true}
+ if(tool==='comp'){t.textContent='Composição (HTML determinístico)';
+  b.innerHTML='<div class="controls"><label>Título animado<input value="'+comp.title.replace(/"/g,'&quot;')+'" oninput="gpComp.set(\'title\',this.value)"></label>'+
+  '<div class="row">'+[['pop','Pop'],['sobe','Sobe'],['grande','Grande'],['fade','Fade']]
+   .map(s=>'<button class="sheet-chip'+(comp.style===s[0]?' on':'')+'" onclick="gpComp.set(\'style\',\''+s[0]+'\');selectTool(\'comp\')">'+s[1]+'</button>').join('')+'</div>'+
+  range('Começa em (s)',0,30,comp.start,'gpComp.set(\'start\',this.value)',0.1)+
+  range('Duração (s)',0.5,10,comp.dur,'gpComp.set(\'dur\',this.value)',0.1)+
+  '<button class="sheet-chip on" onclick="gpComp.download()">Baixar composição .html</button>'+
+  '<p class="sheet-note">Método do HyperFrames (HeyGen, Apache-2.0): vídeo como HTML com tempos declarados e animação seekable — mesmo tempo, mesmo quadro. Implementação própria, sem código copiado. Prévia ao vivo no player; o arquivo .html guarda a composição.</p></div>';
+  compTick();return true}
+ return false}
+const prevSelectTool=window.selectTool;
+window.selectTool=function(tool){currentTool=tool;
+ if(tool==='gfotos'||tool==='comp'){videoPanel(tool);return}
+ const r=prevSelectTool(tool);
+ /* aprimora painéis existentes: filtros com intensidade, ajustes luz/cor/detalhes, aprimorar analisado */
+ const b=$('tool-panel-body');
+ if(tool==='filters'&&b){b.insertAdjacentHTML('beforeend',
+  '<div class="controls"><span class="gp-group">Filtros novos + intensidade</span><div class="row">'+
+  Object.keys(FILTERS).map(n=>'<button class="sheet-chip'+(vAdj.filterName===n?' on':'')+'" onclick="gpVFilter(\''+n+'\')">'+n+'</button>').join('')+
+  '</div>'+range('Intensidade',0,100,vAdj.filterAmt,'vAdjAmt(+this.value)')+'</div>')}
+ if(tool==='adjust'&&b){b.insertAdjacentHTML('beforeend',
+  '<div class="controls"><span class="gp-group">Cor e detalhes</span>'+
+  range('Temperatura',-100,100,vAdj.temp,'vAdjSet(\'temp\',+this.value)')+
+  range('Vibração',-100,100,vAdj.vib,'vAdjSet(\'vib\',+this.value)')+
+  range('Nitidez',0,100,vAdj.sharp,'vAdjSet(\'sharp\',+this.value)')+
+  range('Vinheta',0,100,vAdj.vignette,'vAdjSet(\'vignette\',+this.value)')+'</div>')}
+ if(tool==='enhance'&&b){b.insertAdjacentHTML('beforeend',
+  '<div class="controls"><button class="sheet-chip on" onclick="gpVEnhance()">✦ Aprimorar analisando o quadro atual</button>'+
+  '<p class="sheet-note">Mede luz e cor do quadro no aparelho e ajusta brilho/contraste/saturação na hora.</p></div>')}
+ return r};
+window.gpVFilter=n=>{vAdj.filterName=n;filterCss='';applyVisual();selectTool('filters')};
+window.vAdjAmt=v=>{vAdj.filterAmt=v;applyVisual()};
+window.vAdjSet=(k,v)=>{vAdj[k]=v;applyVisual()};
+window.gpVEnhance=function(){if(!V.src){showToast('Importe um vídeo primeiro');return}
+ const a=analyze(V);adjust.bri=a.bri;adjust.con=a.con;adjust.sat=a.sat;vAdj.sharp=16;vAdj.vib=12;
+ applyVisual();showToast('Vídeo aprimorado pela análise do quadro')};
+window.LuminaGFotos={photoFilter,stab,comp,get strokes(){return strokes}};
+applyPhoto();
+})();
+</script>
+
 </body>
 </html>
