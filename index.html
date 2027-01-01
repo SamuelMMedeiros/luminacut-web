@@ -4702,5 +4702,82 @@ window.LuminaAeTimeline={decorate,renderKfLane,kfAdd,kfEdit,blockTimes,applyElVi
 })();
 </script>
 </body>
+<!-- Efeitos+ vídeo/texto/camadas (referência funcional Google Fotos/CapCut/PicsArt, arte própria) -->
+<style>
+#lc-fx-panel{position:fixed;left:0;right:0;bottom:0;z-index:320;background:#14171c;color:#f1f5f9;border-radius:20px 20px 0 0;padding:16px;max-height:62dvh;overflow:auto;display:none;box-shadow:0 -12px 40px rgba(0,0,0,.55)}
+#lc-fx-panel.on{display:block}
+#lc-fx-panel h3{font-size:17px;margin-bottom:10px}
+#lc-fx-panel .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+#lc-fx-panel button.chip{min-height:48px;padding:10px 14px;border-radius:999px;background:#23272f;color:#f1f5f9;border:1px solid #3a4048;font-weight:700}
+#lc-fx-panel button.chip.on{background:#facc15;color:#111;border-color:#facc15}
+#lc-fx-panel .note{color:#a3a3a3;font-size:13px;line-height:1.5}
+@keyframes lcFxShake{0%,100%{transform:translate(0,0)}25%{transform:translate(3px,-2px)}75%{transform:translate(-3px,2px)}}
+@keyframes lcFxPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+@keyframes lcFxKen{from{transform:scale(1)}to{transform:scale(1.18)}}
+@keyframes lcTxBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes lcTxFade{from{opacity:0}to{opacity:1}}
+.lc-fx-shake{animation:lcFxShake .3s infinite}.lc-fx-pulse{animation:lcFxPulse 1.2s ease-in-out infinite}
+.lc-fx-ken{animation:lcFxKen 8s ease-in-out infinite alternate}
+.lc-tx-bounce{animation:lcTxBounce .8s ease-in-out infinite}.lc-tx-fade{animation:lcTxFade 1.2s ease both}
+</style>
+<script id="lc-efeitos-plus">
+(function(){
+ const strip=document.getElementById('options-strip');if(!strip)return;
+ const btn=document.createElement('button');btn.type='button';btn.textContent='✨ Efeitos+';
+ btn.setAttribute('aria-label','Efeitos de vídeo, texto e camadas');
+ strip.appendChild(btn);
+ const panel=document.createElement('section');panel.id='lc-fx-panel';panel.setAttribute('aria-label','Efeitos mais');
+ document.body.appendChild(panel);
+ const state=JSON.parse(localStorage.getItem('luminacut-efeitosplus')||'{"video":"","texto":"","intensidade":60}');
+ const save=()=>localStorage.setItem('luminacut-efeitosplus',JSON.stringify(state));
+ const V=document.getElementById('real-video'),CAP=document.getElementById('preview-caption');
+ const VIDEO=[
+  ['Nenhum',''],['VHS','contrast(1.1) saturate(.75) hue-rotate(-8deg)'],
+  ['Cinema quente','sepia(.35) contrast(1.12) saturate(1.1)'],
+  ['Noir','grayscale(1) contrast(1.25)'],['Sonho','brightness(1.12) saturate(1.2) blur(.6px)'],
+  ['Neon noite','saturate(1.7) contrast(1.15) hue-rotate(12deg)'],
+  ['Desbotado','sepia(.5) brightness(1.08) contrast(.85)'],
+  ['Tremido','anim:lc-fx-shake'],['Zoom pulso','anim:lc-fx-pulse'],['Zoom lento','anim:lc-fx-ken']];
+ const TEXTO=[
+  ['Nenhum',''],['Contorno forte','outline'],['Sombra suave','shadow'],
+  ['Caixa atrás','box'],['Gradiente','gradient'],['Pulando','anim:lc-tx-bounce'],['Surgindo','anim:lc-tx-fade']];
+ function apply(){
+   V.classList.remove('lc-fx-shake','lc-fx-pulse','lc-fx-ken');
+   const v=VIDEO.find(x=>x[0]===state.video);
+   if(v&&v[1].startsWith('anim:'))V.classList.add(v[1].slice(5));
+   else if(v){try{filterCss=v[1];window.applyVisual&&applyVisual()}catch(e){V.style.filter=v[1]}}
+   CAP.classList.remove('lc-tx-bounce','lc-tx-fade');
+   CAP.style.webkitTextStroke='';CAP.style.textShadow='';CAP.style.background='';
+   CAP.style.backgroundClip='';CAP.style.webkitBackgroundClip='';CAP.style.color='';
+   const t=state.texto;
+   if(t==='Contorno forte')CAP.style.webkitTextStroke='2px #000';
+   if(t==='Sombra suave')CAP.style.textShadow='0 4px 18px rgba(0,0,0,.8)';
+   if(t==='Caixa atrás'){CAP.style.background='rgba(0,0,0,.55)';CAP.style.borderRadius='12px';CAP.style.padding='6px 10px'}
+   if(t==='Gradiente'){CAP.style.background='linear-gradient(90deg,#facc15,#f472b6,#38bdf8)';CAP.style.webkitBackgroundClip='text';CAP.style.backgroundClip='text';CAP.style.color='transparent'}
+   if(t==='Pulando')CAP.classList.add('lc-tx-bounce');
+   if(t==='Surgindo')CAP.classList.add('lc-tx-fade');
+   save();render();
+ }
+ function chips(list,key){
+   return list.map(x=>'<button type="button" class="chip'+(state[key]===x[0]?' on':'')+'" aria-pressed="'+(state[key]===x[0])+'" data-fx="'+key+':'+x[0]+'">'+x[0]+'</button>').join('');
+ }
+ function render(){
+   panel.innerHTML='<h3>✨ Efeitos+</h3>'
+   +'<p class="note">Vídeo (filtro entra na exportação; animação é prévia declarada)</p><div class="row">'+chips(VIDEO,'video')+'</div>'
+   +'<p class="note">Texto da legenda</p><div class="row">'+chips(TEXTO,'texto')+'</div>'
+   +'<p class="note">Camadas: use Camadas/Inspetor para ordem, opacidade e mistura; elementos são selecionáveis e arrastáveis na timeline.</p>'
+   +'<div class="row"><button type="button" class="chip" id="lc-fx-close">Fechar</button></div>';
+   panel.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{
+     const [k,name]=b.dataset.fx.split(/:(.+)/);state[k]=name;apply();
+     if(window.showToast)showToast('Efeito '+name+' aplicado no player');
+   });
+   panel.querySelector('#lc-fx-close').onclick=()=>panel.classList.remove('on');
+ }
+ btn.onclick=()=>{panel.classList.toggle('on');render()};
+ render();apply();
+ window.LuminaEfeitosPlus={state,apply};
+})();
+</script>
+
 </body>
 </html>
