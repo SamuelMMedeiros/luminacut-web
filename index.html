@@ -4674,5 +4674,30 @@ window.LuminaAeTimeline={decorate,renderKfLane,kfAdd,kfEdit,blockTimes,applyElVi
 })();
 </script>
 </body>
+<!-- Erro com retry + lembrete de backup (auditoria Conselho) -->
+<script id="lc-error-retry">
+(function(){
+ let shown=false;
+ function banner(msg){
+   if(shown)return;shown=true;
+   const d=document.createElement('div');d.setAttribute('role','alert');
+   d.style.cssText='position:fixed;left:12px;right:12px;bottom:96px;z-index:400;background:#7f1d1d;color:#fff;border-radius:14px;padding:14px;font:600 14px system-ui;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+   d.innerHTML='<span style="flex:1;min-width:180px">Algo falhou aqui ('+String(msg).slice(0,80)+'). Sua edição salva neste aparelho continua guardada.</span>';
+   const b=document.createElement('button');b.textContent='Tentar de novo';
+   b.style.cssText='background:#fff;color:#7f1d1d;border-radius:999px;padding:10px 16px;font-weight:800;min-height:44px';
+   b.onclick=()=>location.reload();
+   const x=document.createElement('button');x.textContent='Fechar';x.setAttribute('aria-label','Fechar aviso de erro');
+   x.style.cssText='background:transparent;color:#fff;border:1px solid #fff;border-radius:999px;padding:10px 14px;min-height:44px';
+   x.onclick=()=>{d.remove();shown=false};
+   d.append(b,x);document.body.appendChild(d);
+ }
+ window.addEventListener('error',e=>{if(e.message)banner(e.message)});
+ window.addEventListener('unhandledrejection',e=>banner((e.reason&&e.reason.message)||'erro inesperado'));
+ /* desempenho: pausa intervalos pesados com aba oculta é do navegador;
+    aqui só registramos heap quando disponível, sem enviar nada */
+ window.LuminaPerf={heapMB:()=>performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576):null};
+})();
+</script>
+</body>
 </body>
 </html>
