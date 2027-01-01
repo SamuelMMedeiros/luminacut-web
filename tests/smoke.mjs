@@ -105,7 +105,11 @@ check('painel export PC não estica a tela toda',
 const nomeMod = readFileSync(new URL('../js/lc-nome.js', import.meta.url), 'utf8');
 try { new vm.Script(nomeMod); check('sintaxe js/lc-nome.js', true); }
 catch (e) { check('sintaxe js/lc-nome.js: ' + e.message, false); }
-check('módulo nome ligado no index', html.includes('js/lc-nome.js?v=1'));
+check('módulo nome ligado no index', html.includes('js/lc-nome.js?v=2'));
+check('nome sem loop de MutationObserver (congelamento 01/01)',
+  nomeMod.includes('let decorando=false')
+  && nomeMod.includes('if(!el||decorando||el.dataset.lcNomeEditando)return')
+  && nomeMod.includes('span.textContent!==nome'));
 check('nome no topo clicável com lápis (vídeo e foto)',
   nomeMod.includes("ligar('active-project-name','video')")
   && nomeMod.includes("ligar('photo-name','foto')")

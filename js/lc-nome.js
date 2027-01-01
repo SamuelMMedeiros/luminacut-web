@@ -32,21 +32,32 @@ function arquivo(ext,sufixo,base){
   return slug(base||atual())+(sufixo?'-'+sufixo:'')+'.'+ext;
 }
 
-/* Garante lápis + acessibilidade mesmo quando outro módulo troca o textContent */
+/* Garante lápis + acessibilidade mesmo quando outro módulo troca o textContent.
+   CUIDADO: decorar() muta o próprio elemento observado. Sem guarda, o
+   MutationObserver se redispara em loop de microtarefas e congela a página
+   (foi o congelamento de 01/01). Por isso: flag de reentrância + só
+   escrever no DOM quando algo realmente mudou. */
+let decorando=false;
 function decorar(el,tipo){
-  if(!el||el.dataset.lcNomeEditando)return;
-  const nome=limpar(el.textContent)||(tipo==='foto'?'Editor de foto':'Novo projeto');
-  if(!el.querySelector('.lc-nome-txt')){
-    el.textContent='';
-    const s=document.createElement('span');s.className='lc-nome-txt';s.textContent=nome;
-    el.appendChild(s);el.insertAdjacentHTML('beforeend',LAPIS);
-  }else{
-    el.querySelector('.lc-nome-txt').textContent=nome;
-  }
-  el.classList.add('lc-nome-btn');
-  el.setAttribute('role','button');el.setAttribute('tabindex','0');
-  el.title='Toque para renomear';
-  el.setAttribute('aria-label',(tipo==='foto'?'Foto':'Projeto')+' "'+nome+'". Toque para renomear');
+  if(!el||decorando||el.dataset.lcNomeEditando)return;
+  const span=el.querySelector('.lc-nome-txt');
+  const nome=limpar(span?span.textContent:el.textContent)||(tipo==='foto'?'Editor de foto':'Novo projeto');
+  decorando=true;
+  try{
+    if(!span){
+      el.textContent='';
+      const s=document.createElement('span');s.className='lc-nome-txt';s.textContent=nome;
+      el.appendChild(s);el.insertAdjacentHTML('beforeend',LAPIS);
+    }else if(span.textContent!==nome){
+      span.textContent=nome;
+    }
+    if(!el.classList.contains('lc-nome-btn'))el.classList.add('lc-nome-btn');
+    if(el.getAttribute('role')!=='button')el.setAttribute('role','button');
+    if(el.getAttribute('tabindex')!=='0')el.setAttribute('tabindex','0');
+    if(el.title!=='Toque para renomear')el.title='Toque para renomear';
+    const rotuloAria=(tipo==='foto'?'Foto':'Projeto')+' "'+nome+'". Toque para renomear';
+    if(el.getAttribute('aria-label')!==rotuloAria)el.setAttribute('aria-label',rotuloAria);
+  }finally{decorando=false}
 }
 function decorarTudo(){decorar($('active-project-name'),'video');decorar($('photo-name'),'foto')}
 
