@@ -3,7 +3,24 @@
   publish = "."
 
 [[redirects]]
-  from = "/*.md"
+  from = "/INTERFACE.md"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/README.md"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/VERDADE.md"
+  to = "/index.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/:arquivo.md"
   to = "/index.html"
   status = 404
   force = true
