@@ -164,6 +164,16 @@ check('compartilhar YouTube/Instagram/TikTok/outros',
   && share.includes('navigator.canShare') && share.includes('__lcShareTarget')
   && exp.includes('LuminaShare.oferecer(r.blob,nome)'));
 
+
+// Limpeza: título padrão apagado/migrado, excluir, números timeline, tela limpa
+const limpeza = readFileSync(new URL('../js/lc-limpeza.js', import.meta.url), 'utf8');
+try { new vm.Script(limpeza); check('sintaxe js/lc-limpeza.js', true); }
+catch (e) { check('sintaxe js/lc-limpeza.js: ' + e.message, false); }
+check('módulo limpeza ligado', html.includes('js/lc-limpeza.js?v=1'));
+check('migra/apaga título padrão salvo', limpeza.includes("PADRAO = 'Título da composição'") && limpeza.includes('migrarSalvos'));
+check('opção excluir título', limpeza.includes('Excluir título'));
+check('números esquerda timeline rolagem vertical', limpeza.includes('lc-tl-gutter') && limpeza.includes('sc.scrollTop = startTop'));
+check('tela limpa player maior painéis recolhíveis', limpeza.includes('.add-row{display:none') && limpeza.includes('lc-sheet-min'));
+
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO OK');
 process.exit(fails ? 1 : 0);
-// (checagens extras rodam acima; módulo memória:)
