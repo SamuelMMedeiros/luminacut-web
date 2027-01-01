@@ -13,7 +13,8 @@
     '.lc-import-ico{width:96px;height:96px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff;color:#111;box-shadow:0 10px 30px rgba(0,0,0,.45);transition:transform .15s ease}',
     '#empty-preview:active .lc-import-ico,#photo-empty:active .lc-import-ico{transform:scale(.94)}',
     '.lc-import-ico svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
-    '#empty-preview b,#photo-empty b,#empty-preview p,#photo-empty p,#empty-preview button,#photo-empty button{display:none!important}',
+    '#empty-preview b,#photo-empty b,#empty-preview p,#photo-empty p{display:none!important}',
+    '#empty-preview button,#photo-empty button{background:transparent;color:#fff;font-weight:700;border:0;font-size:15px;min-height:44px;padding:6px 18px;margin:0}',
     '#real-video:not([src]){visibility:hidden}'
   ].join('\n');
   document.head.appendChild(css);
@@ -28,6 +29,7 @@
     el.setAttribute('role', 'button');
     el.setAttribute('tabindex', '0');
     el.setAttribute('aria-label', label);
+    var btn = el.querySelector('button'); if (btn) btn.textContent = 'Importar';
     var old = el.querySelector('svg.ic');
     if (old) old.remove();
     el.insertAdjacentHTML('afterbegin', ICO);
