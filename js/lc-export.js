@@ -5,12 +5,24 @@
 (function(){"use strict";
 const $=id=>document.getElementById(id);
 const PRESETS={
- rapido:{nome:'Rápido',res:720,qualidade:'medium',nota:'720p · até 30 fps · MP4 + AAC, sem acelerar o áudio'},
- qualidade:{nome:'Qualidade',res:1080,qualidade:'high',nota:'1080p · até 30 fps · MP4 + AAC em qualidade alta'},
- leve:{nome:'Leve',res:480,qualidade:'medium',nota:'480p · até 30 fps · arquivo menor, exporta mais rápido'}};
+ turbo:{nome:'Turbo',res:720,qualidade:'low',fps:24,kf:4,nota:'720p · 24 fps · o mais rápido: menos quadros p/ codificar, movimento um pouco menos suave'},
+ rapido:{nome:'Rápido',res:720,qualidade:'medium',fps:30,kf:4,nota:'720p · até 30 fps · MP4 + AAC, sem acelerar o áudio'},
+ qualidade:{nome:'Qualidade',res:1080,qualidade:'high',fps:30,kf:2,nota:'1080p · até 30 fps · MP4 + AAC em qualidade alta'},
+ leve:{nome:'Leve',res:480,qualidade:'medium',fps:24,kf:4,nota:'480p · 24 fps · arquivo menor, exporta mais rápido'}};
+/* Fila de encode em pipeline: o CanvasSource captura o canvas na hora do
+   add() e codifica assíncrono; esperar cada quadro serializa decodificar →
+   desenhar → codificar. Com 2–4 em voo, o hardware codifica o quadro N
+   enquanto decodificamos/desenhamos o N+1 (backpressure limitado, memória
+   sob controle em aparelho fraco). */
+const FILA_ENCODE=(navigator.deviceMemory&&navigator.deviceMemory<=4)||
+ (navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)?2:4;
 let preset=localStorage.getItem('luminacut-export-preset')||'rapido';
 if(!PRESETS[preset])preset='rapido';
 let cancelado=false,exportando=false,wake=null;
+let mbPromise=null;
+const carregarMotor=()=>mbPromise||(mbPromise=
+ import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm')
+ .catch(e=>{mbPromise=null;throw e}));
 
 /* ---------- painel de progresso (real, com ETA e cancelar) ---------- */
 const css=document.createElement('style');
@@ -24,7 +36,8 @@ css.textContent=`
 #lc-exp-detail{font-size:13px;color:#cbd5e1;line-height:1.45;font-variant-numeric:tabular-nums}
 #lc-exp-cancel{margin-top:10px;min-height:48px;width:100%;border-radius:999px;border:1px solid #7f1d1d;background:#450a0a;color:#fecaca;font-weight:800;font-size:15px}
 #export-preset{width:100%;min-height:48px;border-radius:12px;padding:10px;font-size:15px;margin:4px 0 8px}
-#export-preset-note{font-size:13px;line-height:1.45;opacity:.82;margin:0 0 10px}`;
+#export-preset-note{font-size:13px;line-height:1.45;opacity:.82;margin:0 0 10px}
+@media(min-width:900px){#lc-export-status{left:auto;right:18px;width:440px;bottom:18px}}`;
 document.head.appendChild(css);
 const box=document.createElement('div');
 box.id='lc-export-status';box.setAttribute('role','status');box.setAttribute('aria-live','polite');
@@ -132,7 +145,11 @@ function desenhar(ctx,sample,W,H,gt,clipe,indice){
  sample.draw(ctx,-dw/2,-dh/2,dw,dh);
  ctx.restore();ctx.filter='none';ctx.globalAlpha=1;
  const segs=(window.LuminaPro&&LuminaPro.segs)||[];
- const seg=segs.find(s=>gt>=s.start&&gt<=s.end);
+ /* ponteiro no segmento atual: gt só avança, sem varrer a lista por quadro */
+ if(desenhar._segs!==segs){desenhar._segs=segs;desenhar._i=0}
+ while(desenhar._i<segs.length&&gt>segs[desenhar._i].end)desenhar._i++;
+ const cand=segs[desenhar._i];
+ const seg=(cand&&gt>=cand.start&&gt<=cand.end)?cand:null;
  const txt=seg?seg.text:(segs.length?'':((typeof caption!=='undefined'&&caption.text)||''));
  const mostrarTexto=typeof layer==='undefined'||layer.showText;
  if(txt&&mostrarTexto&&typeof caption!=='undefined'&&window.drawCaptionBox){
@@ -192,50 +209,60 @@ async function mixarAudio(cs,total){
 /* ---------- caminho rápido: decodificação sequencial + encode hardware ---------- */
 async function exportRapido(cs,total){
  const p=PRESETS[preset],{W,H}=dimensoes(p.res);
- progresso(0,total,'Carregando motor de exportação');
- const MB=await import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm');
+ progresso(0,total,'Carregando motor e mixando áudio em paralelo');
+ /* motor (rede) e mixagem de áudio (CPU) ao mesmo tempo, não em fila */
+ const [MB,audio]=await Promise.all([carregarMotor(),
+  mixarAudio(cs,total).catch(e=>{if(cancelado)throw e;return null})]);
  if(cancelado)throw new Error('cancelado');
- progresso(0,total,'Mixando áudio');
- const audio=await mixarAudio(cs,total).catch(e=>{if(cancelado)throw e;return null});
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
- const ctx=cv.getContext('2d');
+ const ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
  const output=new MB.Output({format:new MB.Mp4OutputFormat(),target:new MB.BufferTarget()});
- const vs=new MB.CanvasSource(cv,{codec:'avc',quality:new MB.Quality(p.qualidade)});
- output.addVideoTrack(vs,{frameRate:30});
+ const vs=new MB.CanvasSource(cv,{codec:'avc',quality:new MB.Quality(p.qualidade),
+  alpha:'discard',bitrateMode:'variable',keyFrameInterval:p.kf||4,
+  hardwareAcceleration:'prefer-hardware'});
+ output.addVideoTrack(vs,{frameRate:p.fps||30});
  let as=null;
  if(audio){as=new MB.AudioBufferSource({codec:'aac',quality:new MB.Quality(p.qualidade)});
   output.addAudioTrack(as);}
  await output.start();
  const audioPronto=as?as.add(audio).then(()=>as.close()):Promise.resolve();
  let desloc=0,quadros=0;
+ const pendentes=[]; /* pipeline de encode com backpressure limitado */
+ const blobs=new Map();
  try{
   for(let i=0;i<cs.length;i++){
    const c=cs[i];
-   const blob=await(await fetch(c.url)).blob();
+   if(!blobs.has(c.url))blobs.set(c.url,await(await fetch(c.url)).blob());
+   const blob=blobs.get(c.url);
    const input=new MB.Input({formats:MB.ALL_FORMATS,source:new MB.BlobSource(blob)});
    const track=await input.getPrimaryVideoTrack();
    if(!track||!(await track.canDecode()))throw new Error('codec não decodificável aqui');
    const sink=new MB.VideoSampleSink(track,{hardwareAcceleration:'prefer-hardware'});
-   let proximo=0; /* teto de 30 fps na saída */
+   let proximo=0; /* teto de fps do preset na saída */
+   const passo=1/(p.fps||30);
    for await(const sample of sink.samples(c.start,c.end)){
     if(cancelado){sample.close();throw new Error('cancelado');}
     const gt=desloc+(sample.timestamp-c.start)/c.speed;
     if(gt+0.001<proximo){sample.close();continue;}
-    desenhar(ctx,sample,W,H,gt,c,i);
-    const dur=Math.max(1/30,(sample.duration||1/30)/c.speed);
-    sample.close();
-    await vs.add(Math.max(0,gt),dur);
-    proximo=gt+1/30;quadros++;
+    try{desenhar(ctx,sample,W,H,gt,c,i)}finally{sample.close()}
+    const dur=Math.max(passo,(sample.duration||passo)/c.speed);
+    /* não espera este quadro: só segura quando a fila enche */
+    const envio=vs.add(Math.max(0,gt),dur);envio.catch(()=>{});
+    pendentes.push(envio);
+    if(pendentes.length>=FILA_ENCODE)await pendentes.shift();
+    proximo=gt+passo;quadros++;
     progresso(Math.min(total,gt),total,'Renderizando '+W+'×'+H+' · '+quadros+' quadros');
    }
    try{input.dispose&&input.dispose()}catch(e){}
    desloc+=durClipe(c);
    progresso(Math.min(total,desloc),total,'Renderizando '+W+'×'+H);
   }
+  await Promise.all(pendentes); /* drena a fila antes de fechar */
   vs.close();await audioPronto;
   progresso(total,total,'Fechando o arquivo MP4');
   await output.finalize();
  }catch(e){
+  pendentes.forEach(pr=>pr.catch(()=>{}));
   try{await output.cancel()}catch(_){}
   throw e;
  }
@@ -247,7 +274,7 @@ async function exportTempoReal(cs,total){
  const V=$('real-video'),AU=$('real-audio');
  const p=PRESETS[preset],{W,H}=dimensoes(p.res);
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
- const ctx=cv.getContext('2d');
+ const ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
  const stream=cv.captureStream(0);
  const faixa=stream.getVideoTracks()[0];
  /* reserva: só o áudio do vídeo (trilha extra entra na rota rápida) */
@@ -343,7 +370,13 @@ async function exportar(){
 
 montarPreset();
 new MutationObserver(()=>montarPreset()).observe(document.body,{childList:true,subtree:true});
+/* pré-carrega o motor quando a pessoa abre o modal de exportar:
+   a rede anda enquanto ela escolhe o modo, não depois de tocar Exportar */
+document.addEventListener('pointerdown',e=>{
+ if(e.target.closest&&e.target.closest('.btn-export,[data-passo="Exportar"]'))
+  carregarMotor().catch(()=>{});
+},true);
 window.exportVideo=exportar;
-window.LuminaExport={exportar,PRESETS,get preset(){return preset},
+window.LuminaExport={exportar,PRESETS,FILA_ENCODE,get preset(){return preset},
  progressoETA:(processado,total,decorrido)=>processado>0?decorrido/processado*Math.max(0,total-processado):null};
 })();

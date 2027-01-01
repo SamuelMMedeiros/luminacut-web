@@ -27,8 +27,18 @@ button:disabled{cursor:not-allowed}
 body.kb-open .tool-sheet,body.kb-open #plus-panel,body.kb-open #lc-adv-panel,body.kb-open #lc-fx-panel{max-height:42dvh}
 body.kb-open .stage{max-height:34dvh}
 input,textarea,select{scroll-margin-bottom:45dvh}
+/* Seleção persistente: borda amarela forte não some ao clicar na timeline,
+   rolar, abrir painel ou recriar os blocos */
+.tl-block.sel{border-color:#facc15!important;box-shadow:0 0 0 2px #facc15 inset,0 0 0 1px #facc15!important;z-index:5}
+.ov-el.sel{outline:2px dashed #facc15!important;outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
-@media (max-width:480px){.tool-label,button{font-size:max(12px,1em)}}
+@media (max-width:480px){.tool-label,button{font-size:max(12px,1em)}
+ #lc-flow button{padding:6px 8px;font-size:11.5px}
+ .tl-head{gap:6px!important;padding:0 10px 4px!important}
+ .tl-head b{font-size:12px!important}}
+@media(min-width:900px){#lc-flow{justify-content:center;gap:6px}
+ #lc-flow button{flex:0 0 auto;padding:6px 16px;font-size:13px}
+ .tl-head{max-width:1100px;margin:0 auto;width:100%}}
 `;
 document.head.appendChild(css);
 
@@ -132,5 +142,48 @@ document.addEventListener('keydown',e=>{
  if(e.key==='['&&window.markTrim)markTrim('start');
  if(e.key===']'&&window.markTrim)markTrim('end');
 });
-window.LuminaInterface={rotular,grade,fluxo,estadoFluxo};
+/* ---------- seleção persistente (timeline + player) ----------
+   Clicar na timeline (vazio, rolagem, borda/alça do bloco) não pode apagar
+   a borda do elemento selecionado. Guardamos a última seleção e
+   reaplicamos se os blocos forem recriados sem ela. */
+let selTlMem=null,selElMem=null;
+function aplicarSelTl(){
+ if(!selTlMem)return;
+ const alvo=document.querySelector('.tl-block[data-kind="'+selTlMem.kind+'"][data-index="'+selTlMem.index+'"]');
+ if(!alvo)return;
+ document.querySelectorAll('.tl-block.sel').forEach(b=>{
+  if(b!==alvo){b.classList.remove('sel');b.setAttribute('aria-pressed','false');}});
+ alvo.classList.add('sel');alvo.setAttribute('aria-pressed','true');
+}
+function aplicarSelEl(){
+ if(!selElMem||!window.LuminaElements)return;
+ const store=LuminaElements.stores.video;
+ if(!store.els.some(e=>e.id===selElMem)){selElMem=null;return;}
+ if(store.sel&&store.sel!==selElMem)selElMem=store.sel; /* seleção nova legítima vence */
+ else if(!store.sel){store.sel=selElMem;LuminaElements.render('video');}
+ const n=document.querySelector('#video-elements [data-id="'+selElMem+'"]');
+ if(n)n.classList.add('sel');
+}
+document.addEventListener('pointerdown',e=>{
+ const b=e.target.closest&&e.target.closest('.tl-block');
+ if(b){selTlMem={kind:b.dataset.kind,index:+b.dataset.index};
+  /* borda/alça também seleciona na hora (o clique é suprimido no arrasto) */
+  aplicarSelTl();}
+ const el=e.target.closest&&e.target.closest('#video-elements .ov-el');
+ if(el)selElMem=el.dataset.id;
+ else if(e.target.id==='video-elements')selElMem=null; /* toque no vazio do player desseleciona de propósito */
+},true);
+document.addEventListener('click',e=>{
+ if(e.target.closest&&e.target.closest('#timeline-wrap,#timeline-scroll,#timeline-inner'))
+  setTimeout(()=>{aplicarSelTl();aplicarSelEl();},0);
+},true);
+const tlScroll=$('timeline-scroll');
+if(tlScroll)tlScroll.addEventListener('scroll',()=>{aplicarSelTl();},{passive:true});
+let selPendente=false;
+new MutationObserver(()=>{
+ if(selPendente)return;selPendente=true;
+ requestAnimationFrame(()=>{selPendente=false;aplicarSelTl();aplicarSelEl();});
+}).observe(document.body,{childList:true,subtree:true});
+window.LuminaInterface={rotular,grade,fluxo,estadoFluxo,aplicarSelTl,aplicarSelEl,
+ get selTlMem(){return selTlMem}};
 })();

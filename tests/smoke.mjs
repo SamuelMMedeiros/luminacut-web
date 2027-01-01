@@ -42,7 +42,7 @@ try { new vm.Script(exp); check('sintaxe js/lc-export.js', true); }
 catch (e) { check('sintaxe js/lc-export.js: ' + e.message, false); }
 try { new vm.Script(iface); check('sintaxe js/lc-interface.js', true); }
 catch (e) { check('sintaxe js/lc-interface.js: ' + e.message, false); }
-check('módulo export ligado no index', html.includes('js/lc-export.js?v=2'));
+check('módulo export ligado no index', html.includes('js/lc-export.js?v=3'));
 check('preset rápido 720p é o padrão', html.includes('<option value="720" selected>')
   && exp.includes("rapido:{nome:'Rápido',res:720"));
 check('export sequencial sem seek quadro a quadro', exp.includes('sink.samples(c.start,c.end)')
@@ -84,6 +84,22 @@ check('toque na alça não abre inspetor; arrasto não abre painel fechado',
   html.includes("else if(dr.mode!=='body'){suppressClick=true")
   && html.includes("!sheet.classList.contains('hidden'))tlSelect"));
 check('pointercancel desfaz o arrasto', html.includes("addEventListener('pointercancel'") && html.includes('applyDrag(0)'));
+
+// Export mais rápido + seleção persistente
+check('pipeline de encode com backpressure limitado',
+  exp.includes('pendentes.push(envio)') && exp.includes('FILA_ENCODE')
+  && exp.includes('await Promise.all(pendentes)'));
+check('áudio e motor em paralelo + pré-carga no modal',
+  exp.includes('Promise.all([carregarMotor()') && exp.includes("closest('.btn-export"));
+check('preset Turbo 720p 24fps + hardware preferido',
+  exp.includes("turbo:{nome:'Turbo',res:720") && exp.includes('fps:24')
+  && exp.includes("hardwareAcceleration:'prefer-hardware'") && exp.includes('keyFrameInterval:p.kf'));
+check('seleção persistente timeline/player',
+  iface.includes('selTlMem') && iface.includes('aplicarSelTl()')
+  && iface.includes('.tl-block.sel{border-color:#facc15!important')
+  && iface.includes("closest('#timeline-wrap"));
+check('painel export PC não estica a tela toda',
+  exp.includes('@media(min-width:900px){#lc-export-status{left:auto'));
 
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO OK');
 process.exit(fails ? 1 : 0);
