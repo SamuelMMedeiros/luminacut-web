@@ -42,7 +42,7 @@ try { new vm.Script(exp); check('sintaxe js/lc-export.js', true); }
 catch (e) { check('sintaxe js/lc-export.js: ' + e.message, false); }
 try { new vm.Script(iface); check('sintaxe js/lc-interface.js', true); }
 catch (e) { check('sintaxe js/lc-interface.js: ' + e.message, false); }
-check('módulo export ligado no index', html.includes('js/lc-export.js?v=3'));
+check('módulo export ligado no index', html.includes('js/lc-export.js?v=4'));
 check('preset rápido 720p é o padrão', html.includes('<option value="720" selected>')
   && exp.includes("rapido:{nome:'Rápido',res:720"));
 check('export sequencial sem seek quadro a quadro', exp.includes('sink.samples(c.start,c.end)')
@@ -100,6 +100,26 @@ check('seleção persistente timeline/player',
   && iface.includes("closest('#timeline-wrap"));
 check('painel export PC não estica a tela toda',
   exp.includes('@media(min-width:900px){#lc-export-status{left:auto'));
+
+// Nome do projeto editável no topo, propagando para todos os lugares
+const nomeMod = readFileSync(new URL('../js/lc-nome.js', import.meta.url), 'utf8');
+try { new vm.Script(nomeMod); check('sintaxe js/lc-nome.js', true); }
+catch (e) { check('sintaxe js/lc-nome.js: ' + e.message, false); }
+check('módulo nome ligado no index', html.includes('js/lc-nome.js?v=1'));
+check('nome no topo clicável com lápis (vídeo e foto)',
+  nomeMod.includes("ligar('active-project-name','video')")
+  && nomeMod.includes("ligar('photo-name','foto')")
+  && nomeMod.includes('Toque para renomear'));
+check('renomear propaga projeto/estado/versões/home/biblioteca',
+  nomeMod.includes('p.state.name=novo')
+  && nomeMod.includes("localStorage.getItem('luminacut-versions')")
+  && nomeMod.includes('renderProjects()')
+  && nomeMod.includes('document.title=novo'));
+check('exportados levam o nome do projeto',
+  nomeMod.includes('HTMLAnchorElement.prototype.click')
+  && exp.includes('LuminaNome.arquivo(r.ext'));
+check('importar mídia não apaga nome dado por ele',
+  nomeMod.includes('nomeManualVideo') && nomeMod.includes("t.id==='file-input'"));
 
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO OK');
 process.exit(fails ? 1 : 0);

@@ -347,7 +347,7 @@ async function exportar(){
   }else{
    r=await exportTempoReal(cs,total);rota='tempo real (sem WebCodecs)';
   }
-  const nome='luminacut-'+preset+'.'+(r.ext||'mp4');
+  const nome=window.LuminaNome?LuminaNome.arquivo(r.ext||'mp4',preset):'luminacut-'+preset+'.'+(r.ext||'mp4');
   const a=document.createElement('a');
   a.href=URL.createObjectURL(r.blob);a.download=nome;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
