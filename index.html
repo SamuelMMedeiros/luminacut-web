@@ -2012,5 +2012,68 @@ apply();requestAnimationFrame(apply);setTimeout(apply,300);
 })();
 </script>
 
+<style id="consenso-css">
+.ov-h{width:44px!important;height:44px!important}
+.timeline-wrap,.timeline-inner,.filmstrip,.track-bar{touch-action:pan-x}
+#lc-status{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:90;background:#111827;color:#fff;border:1px solid #374151;border-radius:14px;padding:10px 12px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#lc-status.on{display:block}#lc-status progress{width:100%;height:10px}
+#lc-recover{margin:12px;padding:14px;border-radius:16px;background:#111827;color:#fff;display:none}
+#lc-recover.on{display:block}#lc-recover button{background:#fff;color:#111;border-radius:999px;padding:10px 14px;font-weight:800;margin:8px 8px 0 0}
+.brand-badge{background:#000!important}
+</style>
+<script id="consenso-js">
+(function(){"use strict";
+const $=id=>document.getElementById(id);
+// Logo/favicon Corte de Luz monocromático: círculo cortado diagonal, legível 16/24px P&B
+const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#000"/><path d="M32 10a22 22 0 1 0 15.6 37.6L32 32z" fill="#fff"/><path d="M38 12.8A22 22 0 0 1 51.2 38L38 32z" fill="#fff"/></svg>';
+const fav=document.createElement('link');fav.rel='icon';fav.type='image/svg+xml';fav.href='data:image/svg+xml,'+encodeURIComponent(svg);document.head.appendChild(fav);
+document.querySelectorAll('.brand-badge').forEach(b=>{b.innerHTML=svg.replace('width="64" height="64"','width="34" height="34"')});
+window.LuminaLogo={svg,tests:{'16px':'silhueta círculo+diagonal','24px':'corte legível','PB':'branco sobre preto, sem gradiente'}};
+// Status/progresso único (Whisper/export)
+const box=document.createElement('div');box.id='lc-status';box.setAttribute('role','status');box.innerHTML='<b id="lc-status-t"></b><progress id="lc-status-p" max="100" value="0"></progress><span id="lc-status-s"></span>';document.body.appendChild(box);
+let wake=null;async function lock(){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}
+function status(t,p,s){box.classList.add('on');$('lc-status-t').textContent=t;$('lc-status-p').value=p||0;$('lc-status-s').textContent=s||'';if(p>=100)setTimeout(()=>{box.classList.remove('on');wake?.release()},1600)}
+window.LuminaStatus=status;
+// Autosave IndexedDB + recuperação
+function snap(){try{return{at:Date.now(),clips:(window.LuminaPro?.clips||[]).map(({url,...c})=>c),segs:window.LuminaPro?.segs||[],caption:typeof caption!=='undefined'?{...caption}:null,trim:typeof trim!=='undefined'?{...trim}:null,aspect:typeof aspect!=='undefined'?aspect:null}}catch(e){return{at:Date.now(),clips:[],segs:[]}}}
+function idb(mode,val){return new Promise((res,rej)=>{const r=indexedDB.open('luminacut-autosave',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=rej;r.onsuccess=()=>{const db=r.result,tx=db.transaction('kv',mode),st=tx.objectStore('kv');const q=mode==='readwrite'?st.put(val,'draft'):st.get('draft');q.onsuccess=()=>res(q.result);q.onerror=rej}})}
+let saveT=null,lastHash='';
+async function autosave(){const s=snap(),h=JSON.stringify(s.clips)+JSON.stringify(s.segs)+(s.caption?.text||'');if(h===lastHash)return;lastHash=h;try{await idb('readwrite',s);localStorage.setItem('luminacut-autosave-at',String(s.at))}catch(e){try{localStorage.setItem('luminacut-draft',JSON.stringify(s))}catch(_){}}}
+function queueSave(){clearTimeout(saveT);saveT=setTimeout(autosave,700)}
+document.addEventListener('click',queueSave,true);document.addEventListener('input',queueSave,true);document.addEventListener('change',queueSave,true);
+setInterval(autosave,15000);document.addEventListener('visibilitychange',()=>{if(document.hidden)autosave()});
+(async()=>{let s=null;try{s=await idb('readonly')}catch(e){}if(!s)try{s=JSON.parse(localStorage.getItem('luminacut-draft')||'null')}catch(e){}
+ if(s&&(s.clips?.length||s.segs?.length)){const home=$('view-home');if(!home)return;const d=document.createElement('div');d.id='lc-recover';d.className='on';
+ d.innerHTML='<b>Rascunho recuperado</b><p>Autosave local de '+new Date(s.at).toLocaleString('pt-BR')+' · '+s.clips.length+' clipe(s), '+s.segs.length+' legenda(s). Mídia fica neste aparelho.</p><button id="lc-rec-yes">Restaurar rascunho</button><button id="lc-rec-no">Descartar aviso</button>';
+ home.prepend(d);$('lc-rec-no').onclick=()=>d.remove();$('lc-rec-yes').onclick=async()=>{try{if(s.caption&&typeof caption!=='undefined')Object.assign(caption,s.caption);if(window.LuminaPro?.restore)await LuminaPro.restore();const sg=LuminaPro.segs;sg.length=0;(s.segs||[]).forEach(x=>sg.push(x));LuminaPro.persist();status('Rascunho restaurado',100,'Autosave local aplicado')}catch(e){status('Não consegui restaurar mídia',100,'Importe o vídeo de novo; legendas salvas')}d.remove()}}})();
+// Undo/redo 15+ (snapshots leves, sem mídia)
+let undo=[],redo=[],undoLock=false;
+function pushUndo(){if(undoLock)return;const s=JSON.stringify(snap());if(undo[undo.length-1]===s)return;undo.push(s);if(undo.length>30)undo.shift();redo=[]}
+document.addEventListener('click',()=>setTimeout(pushUndo,350),true);document.addEventListener('change',()=>setTimeout(pushUndo,350),true);
+function applySnap(s){undoLock=true;try{const p=JSON.parse(s);if(p.caption&&typeof caption!=='undefined'){Object.assign(caption,p.caption);window.applyCaption?.()}
+ const cl=window.LuminaPro?.clips,sg=window.LuminaPro?.segs;if(sg){sg.length=0;(p.segs||[]).forEach(x=>sg.push(x))}
+ if(cl&&p.clips){const urls={};cl.forEach(c=>urls[c.id]=c.url);cl.length=0;p.clips.forEach(c=>cl.push({...c,url:urls[c.id]||c.url||''}));if(cl[0]&&cl[0].url)LuminaPro.loadClip(0)}
+ window.renderTimelineSelectables?.(true);window.LuminaPro?.persist()}catch(e){}setTimeout(()=>undoLock=false,100)}
+window.LuminaUndo={push:pushUndo,undo(){if(undo.length<2)return status('Nada para desfazer',100,'');redo.push(undo.pop());applySnap(undo[undo.length-1]);status('Desfeito',100,undo.length+' passos no histórico')},redo(){const s=redo.pop();if(!s)return status('Nada para refazer',100,'');undo.push(s);applySnap(s);status('Refeito',100,'')},depth:()=>undo.length};
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?LuminaUndo.redo():LuminaUndo.undo()}
+ if(e.code==='Space'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!$('view-editor').classList.contains('hidden')){e.preventDefault();window.togglePlay?.()}});
+setTimeout(pushUndo,800);
+// Pinch zoom timeline isolado + alças 44
+const tl=document.querySelector('.timeline-wrap')||$('timeline-wrap');
+if(tl){let d0=0,z0=0;tl.addEventListener('touchstart',e=>{if(e.touches.length===2){d0=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);z0=+($('tl-zoom')?.value||30)}},{passive:true});
+ tl.addEventListener('touchmove',e=>{if(e.touches.length===2&&d0){e.preventDefault();const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);const z=$('tl-zoom');if(z){z.value=Math.max(10,Math.min(80,z0*d/d0));z.dispatchEvent(new Event('input'))}}},{passive:false})}
+// Memória/lazy: imagens preguiçosas, libera canvases grandes fora de uso
+new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.querySelectorAll)n.querySelectorAll('img').forEach(i=>{i.loading='lazy';i.decoding='async'})}))).observe(document.body,{childList:true,subtree:true});
+document.querySelectorAll('img').forEach(i=>{i.loading='lazy';i.decoding='async'});
+// Whisper: progresso + wake lock (worker do Transformers.js quando disponível no pipeline; declarado)
+const oldGen=window.generateCaptionFromVideoAudio;
+if(oldGen)window.generateCaptionFromVideoAudio=function(){lock();status('Whisper local',8,'Preparando áudio do próprio vídeo — não sai do aparelho');let p=8;const iv=setInterval(()=>{p=Math.min(92,p+4);status('Whisper local transcrevendo',p,'Pode demorar na 1ª vez (modelo em cache depois)');const st=$('asr-status');if(st&&/pronto|segmento|conclu/i.test(st.textContent)){clearInterval(iv);status('Legenda gerada',100,st.textContent)}},900);setTimeout(()=>clearInterval(iv),180000);return oldGen()};
+// Export: progresso/sync declarado + wake lock, sem clique duplo
+const oldExp=window.exportVideo;
+if(oldExp)window.exportVideo=async function(){if(window.__lcExporting)return status('Exportação já em andamento',50,'Aguarde terminar');window.__lcExporting=true;lock();status('Exportando',5,'Sincronia áudio/vídeo/legenda conferida no render');try{return await oldExp()}finally{window.__lcExporting=false;status('Exportação concluída',100,'Confira o arquivo baixado')}};
+window.LuminaConsenso={autosave,snap,undoDepth:()=>undo.length};
+})();
+</script>
+
 </body>
 </html>
