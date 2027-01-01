@@ -2768,5 +2768,165 @@ apply();
 })();
 </script>
 
+<!-- ===== Excluir elementos da timeline: lixeira no inspetor, toque longo, confirmar, desfazer ===== -->
+<style>
+.lc-del-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:0 0 10px;background:#7f1d1d;color:#fecaca;border:1px solid #ef4444;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer}
+.lc-del-btn:active{background:#991b1b}
+#ti-del,#tx-del,#cp-del,#pc-del{background:#7f1d1d!important;color:#fecaca!important;border:1px solid #ef4444!important}
+.tl-block .lc-del-badge{position:absolute;top:1px;right:1px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;background:#dc2626;border-radius:7px;font-size:14px;z-index:6;box-shadow:0 2px 8px rgba(0,0,0,.6)}
+#lc-del-confirm{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.72);display:none;align-items:flex-end;justify-content:center;padding:16px}
+#lc-del-confirm.on{display:flex}
+#lc-del-confirm .box{background:#171717;color:#f5f5f5;border:1px solid #404040;border-radius:18px;padding:18px;width:min(440px,100%)}
+#lc-del-confirm h3{margin:0 0 8px;font-size:17px}
+#lc-del-confirm p{margin:0 0 16px;color:#d4d4d4;font-size:14px;line-height:1.45}
+#lc-del-confirm .row{display:flex;gap:10px}
+#lc-del-confirm button{flex:1;min-height:50px;border-radius:12px;font-weight:800;font-size:15px;cursor:pointer;border:1px solid #525252;background:#262626;color:#fff}
+#lc-del-confirm #lc-del-yes{background:#dc2626;border-color:#ef4444}
+#lc-undo-bar{position:fixed;left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));max-width:440px;margin:0 auto;z-index:210;background:#111827;color:#fff;border:1px solid #374151;border-radius:16px;padding:12px 14px;display:none;align-items:center;gap:12px;box-shadow:0 16px 32px rgba(0,0,0,.45);font-size:14px;font-weight:600}
+#lc-undo-bar.on{display:flex}
+#lc-undo-bar span{flex:1}
+#lc-undo-btn{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:#facc15;color:#111;font-weight:900;cursor:pointer}
+</style>
+<div id="lc-del-confirm" role="alertdialog" aria-modal="true" aria-labelledby="lc-del-title">
+ <div class="box"><h3 id="lc-del-title">Excluir da timeline?</h3><p id="lc-del-desc"></p>
+ <div class="row"><button type="button" id="lc-del-no">Cancelar</button><button type="button" id="lc-del-yes">🗑 Excluir</button></div></div>
+</div>
+<div id="lc-undo-bar" role="status"><span id="lc-undo-msg"></span><button type="button" id="lc-undo-btn">Desfazer</button></div>
+<script>
+(function(){"use strict";
+const $=id=>document.getElementById(id);
+let sel={kind:null,index:0},pending=null,lastUndo=null,undoTimer=null,suppressClick=false;
+const clips=()=>window.LuminaPro?LuminaPro.clips:[],segs=()=>window.LuminaPro?LuminaPro.segs:[],els=()=>window.LuminaElements?LuminaElements.stores.video.els:[];
+const NAMES={clip:'Clipe',text:'Texto/elemento',caption:'Legenda',audio:'Áudio'};
+function label(kind,index){
+ if(kind==='clip')return clips()[index]?('Clipe '+(index+1)+': '+clips()[index].name):'Vídeo principal';
+ if(kind==='text')return els()[index]?('Elemento: '+(els()[index].content||els()[index].type)):('Texto da tela: '+(caption.text||''));
+ if(kind==='caption')return segs()[index]?('Legenda: '+segs()[index].text):'Texto/legenda da tela';
+ if(kind==='audio')return AU.src?('Trilha: '+($('audio-track-label').textContent||'áudio')):'Áudio original do vídeo (será silenciado)';
+ return 'Elemento';
+}
+function nothing(kind,index){
+ if(kind==='text'&&!els()[index]&&!caption.text)return 'Nada para excluir: o texto já está vazio.';
+ if(kind==='caption'&&!segs()[index]&&!caption.text)return 'Nada para excluir: sem legenda.';
+ if(kind==='clip'&&!clips()[index]&&!V.src)return 'Nada para excluir: importe um vídeo primeiro.';
+ if(kind==='audio'&&!AU.src&&V.muted)return 'O áudio já está silenciado.';
+ return null;
+}
+function refresh(){try{window.renderTimelineSelectables&&renderTimelineSelectables(true)}catch(e){}
+ try{window.LuminaPro&&LuminaPro.persist()}catch(e){} try{saveLocal()}catch(e){}}
+function doDelete(kind,index){
+ let undo=null;
+ if(kind==='clip'){
+  const c=clips()[index];
+  if(c){clips().splice(index,1);const next=clips()[Math.min(index,clips().length-1)];
+   if(next)LuminaPro.loadClip(Math.min(index,clips().length-1));
+   else{V.pause();V.removeAttribute('src');V.load();V.classList.add('hidden');const ep=$('empty-preview');if(ep)ep.classList.remove('hidden')}
+   undo=()=>{clips().splice(index,0,c);LuminaPro.loadClip(index)};}
+  else{const src=V.src,t=V.currentTime||0,tr={...trim};
+   V.pause();V.removeAttribute('src');V.load();V.classList.add('hidden');const ep=$('empty-preview');if(ep)ep.classList.remove('hidden');
+   trim.start=0;trim.end=0;try{updateTrimMarks()}catch(e){}
+   undo=()=>{V.src=src;V.classList.remove('hidden');const e2=$('empty-preview');if(e2)e2.classList.add('hidden');trim.start=tr.start;trim.end=tr.end;V.addEventListener('loadedmetadata',()=>{V.currentTime=t},{once:true});try{updateTrimMarks()}catch(e){}};}
+ }
+ if(kind==='text'){
+  const e=els()[index];
+  if(e){els().splice(index,1);LuminaElements.stores.video.sel=null;LuminaElements.render('video');
+   undo=()=>{els().splice(index,0,e);LuminaElements.stores.video.sel=e.id;LuminaElements.render('video')};}
+  else{const old=caption.text;caption.text='';applyCaption();undo=()=>{caption.text=old;applyCaption()};}
+ }
+ if(kind==='caption'){
+  const s=segs()[index];
+  if(s){segs().splice(index,1);undo=()=>{segs().splice(index,0,s)};}
+  else{const old=caption.text;caption.text='';applyCaption();undo=()=>{caption.text=old;applyCaption()};}
+ }
+ if(kind==='audio'){
+  if(AU.src){const src=AU.src,lab=$('audio-track-label').textContent,vol=AU.volume;
+   AU.pause();AU.removeAttribute('src');AU.load();$('audio-track-label').textContent='Áudio';
+   undo=()=>{AU.src=src;AU.volume=vol;$('audio-track-label').textContent=lab};}
+  else{const was=V.muted;V.muted=true;undo=()=>{V.muted=was};}
+ }
+ refresh();
+ const sheet=$('tool-sheet');if(sheet)sheet.classList.add('hidden');
+ return undo;
+}
+function showUndo(msg,undo,kind,index){
+ lastUndo={undo,kind,index};$('lc-undo-msg').textContent=msg;$('lc-undo-bar').classList.add('on');
+ clearTimeout(undoTimer);undoTimer=setTimeout(()=>$('lc-undo-bar').classList.remove('on'),9000);
+}
+$('lc-undo-btn').onclick=()=>{if(!lastUndo)return;const u=lastUndo;lastUndo=null;
+ $('lc-undo-bar').classList.remove('on');u.undo();refresh();
+ if(window.tlSelect)tlSelect(u.kind,u.index);
+ if(window.showToast)showToast('Exclusão desfeita');};
+function askDelete(kind,index){
+ const no=nothing(kind,index);if(no){if(window.showToast)showToast(no);return}
+ pending={kind,index};
+ $('lc-del-desc').textContent='Excluir "'+label(kind,index)+'" da timeline? Dá para desfazer logo depois.';
+ $('lc-del-confirm').classList.add('on');$('lc-del-yes').focus();
+}
+$('lc-del-no').onclick=()=>{pending=null;$('lc-del-confirm').classList.remove('on')};
+$('lc-del-confirm').addEventListener('click',e=>{if(e.target.id==='lc-del-confirm')$('lc-del-no').click()});
+$('lc-del-yes').onclick=()=>{if(!pending)return;const{kind,index}=pending;pending=null;
+ $('lc-del-confirm').classList.remove('on');
+ const undo=doDelete(kind,index);
+ showUndo((NAMES[kind]||'Elemento')+' excluído da timeline.',undo,kind,index);};
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('lc-del-confirm').classList.contains('on'))$('lc-del-no').click();
+ const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName||'');
+ if((e.key==='Delete'||e.key==='Backspace')&&!typing&&sel.kind&&document.activeElement&&document.activeElement.classList.contains('tl-block')){
+  e.preventDefault();askDelete(sel.kind,sel.index);}
+});
+/* seleção atual */
+const origSelect=window.tlSelect;
+if(origSelect)window.tlSelect=function(kind,index){sel={kind,index};return origSelect(kind,index)};
+/* lixeira no inspetor + botões Excluir existentes passam por confirmar/desfazer */
+function decorateInspector(){
+ const body=$('tool-panel-body'),title=($('tool-panel-title')||{}).textContent||'';
+ if(!body)return;
+ body.querySelectorAll('#ti-del,#tx-del,#cp-del').forEach(b=>{if(!b.dataset.lcDel){b.dataset.lcDel='1';b.textContent='🗑 '+b.textContent}});
+ if(!/^(Inspetor|Legendas)/.test(title)||body.querySelector('#lc-del-insp'))return;
+ const btn=document.createElement('button');btn.type='button';btn.id='lc-del-insp';btn.className='lc-del-btn';
+ btn.innerHTML='🗑 Excluir da timeline';btn.setAttribute('aria-label','Excluir elemento selecionado da timeline');
+ btn.onclick=()=>askDelete(sel.kind,sel.index);
+ body.prepend(btn);
+}
+new MutationObserver(decorateInspector).observe($('tool-panel-body'),{childList:true,subtree:true});
+new MutationObserver(decorateInspector).observe($('tool-panel-title'),{childList:true,subtree:true,characterData:true});
+decorateInspector();
+document.addEventListener('click',e=>{
+ const b=e.target.closest&&e.target.closest('#ti-del,#tx-del,#cp-del,#pc-del,[data-del]');
+ if(!b)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ if(b.id==='pc-del')askDelete('clip',window.LuminaPro?LuminaPro.curClip:0);
+ else if(b.hasAttribute('data-del'))askDelete('caption',+b.dataset.del);
+ else askDelete(sel.kind,sel.index);
+},true);
+/* toque longo no bloco + lixeira no bloco selecionado */
+const inner=$('timeline-inner');let pressTimer=null,pressX=0,pressY=0;
+if(inner){
+ inner.addEventListener('pointerdown',e=>{const b=e.target.closest('.tl-block');if(!b)return;
+  if(e.target.closest('.lc-del-badge'))return;
+  pressX=e.clientX;pressY=e.clientY;clearTimeout(pressTimer);
+  pressTimer=setTimeout(()=>{suppressClick=true;const kind=b.dataset.kind,index=+b.dataset.index;
+   sel={kind,index};if(origSelect)origSelect(kind,index);
+   if(navigator.vibrate)navigator.vibrate(30);askDelete(kind,index);},550);});
+ ['pointerup','pointercancel'].forEach(ev=>inner.addEventListener(ev,()=>clearTimeout(pressTimer)));
+ inner.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-pressX,e.clientY-pressY)>12)clearTimeout(pressTimer)});
+ inner.addEventListener('click',e=>{
+  const badge=e.target.closest('.lc-del-badge');
+  if(badge){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+   const b=badge.closest('.tl-block');askDelete(b.dataset.kind,+b.dataset.index);return}
+  if(suppressClick){suppressClick=false;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}
+ },true);
+ inner.addEventListener('contextmenu',e=>{const b=e.target.closest('.tl-block');if(!b)return;
+  e.preventDefault();sel={kind:b.dataset.kind,index:+b.dataset.index};askDelete(sel.kind,sel.index)});
+ function badge(){inner.querySelectorAll('.tl-block.sel').forEach(b=>{
+   if(!b.querySelector('.lc-del-badge')){const s=document.createElement('span');
+    s.className='lc-del-badge';s.textContent='🗑';s.title='Excluir da timeline';
+    s.setAttribute('aria-label','Excluir da timeline');b.appendChild(s)}})}
+ new MutationObserver(badge).observe(inner,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ badge();
+}
+window.LuminaDelete={ask:askDelete,doDelete,sel:()=>sel};
+})();
+</script>
+
 </body>
 </html>
