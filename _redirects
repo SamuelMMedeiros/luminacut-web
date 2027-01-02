@@ -1,0 +1,3 @@
+/manifest.webmanifest /.netlify/functions/pwa?nome=manifest 200!
+/sw.js /.netlify/functions/pwa?nome=sw 200!
+/icon.svg /.netlify/functions/pwa?nome=icon 200!
