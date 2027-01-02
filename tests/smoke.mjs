@@ -286,3 +286,13 @@ check('manifest/sw/icon servidos por funcao (raiz publicada nao entrega)',
   toml.includes('/.netlify/functions/pwa?nome=manifest') && toml.includes('/.netlify/functions/pwa?nome=sw')
   && pwaFn.includes('Service-Worker-Allowed'));
 if (fails) process.exit(1);
+
+// Navegação limpa: painel único, progresso discreto, player maior
+const nav = readFileSync(new URL('../js/lc-navegacao.js', import.meta.url), 'utf8');
+try { new vm.Script(nav); check('sintaxe js/lc-navegacao.js', true); }
+catch (e) { check('sintaxe js/lc-navegacao.js: ' + e.message, false); }
+check('módulo navegação ligado no index', html.includes('js/lc-navegacao.js?v=1'));
+check('painel único fecha os outros', nav.includes('fecharOutros') && nav.includes("'kap-panel'") && nav.includes("'tool-sheet'"));
+check('painel não cobre barra inferior', nav.includes('--lc-toolbar-h') && nav.includes('max-height:min(38dvh,360px)'));
+check('progresso discreto sem parágrafo', nav.includes("#lc-status #lc-status-s{display:none!important}") && nav.includes('lc-pct'));
+check('barra inferior curta, destaque só selecionado', nav.includes('min-height:50px!important') && nav.includes('button.on'));
