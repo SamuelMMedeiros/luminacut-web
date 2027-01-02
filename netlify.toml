@@ -4,6 +4,24 @@
 
 
 [[redirects]]
+  from = "/manifest.webmanifest"
+  to = "/.netlify/functions/pwa?nome=manifest"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/sw.js"
+  to = "/.netlify/functions/pwa?nome=sw"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/icon.svg"
+  to = "/.netlify/functions/pwa?nome=icon"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/icon-192.png"
   to = "/.netlify/functions/icone?nome=icon-192"
   status = 200

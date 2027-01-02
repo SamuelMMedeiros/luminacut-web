@@ -278,3 +278,9 @@ check('Texto vira legenda timeline e narracao', receitas.includes('LuminaPro.seg
 check('Fluxos e acervo reusados sem envio', receitas.includes('luminacut-fluxos') && receitas.includes('luminacut-estudio-historico') && !receitas.includes('fetch('));
 if (fails) { console.log(`\n${fails} FALHA(S) no bloco receitas`); process.exit(1); }
 console.log('BLOCO RECEITAS OK');
+const pwaFn = readFileSync(new URL('../netlify/functions/pwa.mjs', import.meta.url), 'utf8');
+const toml = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
+check('manifest/sw/icon servidos por funcao (raiz publicada nao entrega)',
+  toml.includes('/.netlify/functions/pwa?nome=manifest') && toml.includes('/.netlify/functions/pwa?nome=sw')
+  && pwaFn.includes('Service-Worker-Allowed'));
+if (fails) process.exit(1);
