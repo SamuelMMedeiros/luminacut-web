@@ -2,6 +2,49 @@
 [build]
   publish = "."
 
+
+[[redirects]]
+  from = "/icon-192.png"
+  to = "/.netlify/functions/icone?nome=icon-192"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/icon-512.png"
+  to = "/.netlify/functions/icone?nome=icon-512"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/icon-maskable-512.png"
+  to = "/.netlify/functions/icone?nome=icon-maskable-512"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/apple-touch-icon.png"
+  to = "/.netlify/functions/icone?nome=apple-touch-icon"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/og-image.png"
+  to = "/.netlify/functions/icone?nome=og-image"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/screenshot-home.png"
+  to = "/.netlify/functions/icone?nome=screenshot-home"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/screenshot-editor.png"
+  to = "/.netlify/functions/icone?nome=screenshot-editor"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/INTERFACE.md"
   to = "/index.html"

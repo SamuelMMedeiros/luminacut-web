@@ -8,8 +8,27 @@
 <meta name="theme-color" content="#0f1115">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<meta property="og:title" content="LuminaCut">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LuminaCut">
+<link rel="canonical" href="https://luminacut-web.netlify.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="LuminaCut">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:url" content="https://luminacut-web.netlify.app/">
+<meta property="og:title" content="LuminaCut — Editor de vídeo gratuito">
 <meta property="og:description" content="Corte, legenda e exporte sem marca d’água, direto no navegador.">
+<meta property="og:image" content="https://luminacut-web.netlify.app/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="LuminaCut — editor de vídeo e foto sem marca d’água">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="LuminaCut — Editor de vídeo gratuito">
+<meta name="twitter:description" content="Corte, legenda e exporte sem marca d’água, direto no navegador.">
+<meta name="twitter:image" content="https://luminacut-web.netlify.app/og-image.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -241,6 +260,10 @@ body.kap-on #kap-panel{display:block} #kap-panel input,#kap-panel select{backgro
     <h2 class="sec">Eu</h2>
     <div class="model-card"><b id="me-name">Visitante</b><p id="me-desc">Você está usando o LuminaCut sem conta. Entrar é opcional e não bloqueia nenhuma edição.</p>
       <button class="chip-btn" onclick="openModal('login-modal')">Entrar (opcional)</button></div>
+    <div class="model-card" id="lc-install-card"><b>Instalar o LuminaCut</b><p id="lc-install-hint">Instale para abrir direto no editor, em tela cheia, e compartilhar vídeo/foto da galeria para cá.</p>
+      <button class="chip-btn" id="lc-install-btn" type="button">Instalar o LuminaCut</button>
+      <p id="lc-persist-status" style="margin-top:12px">Projetos salvos neste aparelho.</p>
+      <button class="chip-btn light" id="lc-persist-btn" type="button">Proteger projetos neste aparelho</button></div>
     <div class="model-card"><b>Exportação</b><p>Vídeos exportados saem sem marca d’água, direto do navegador.</p>
       <button class="chip-btn light" onclick="openEditorTool('edit')">Ir para o editor</button></div>
   </section>
@@ -1005,7 +1028,7 @@ function applyState(p){if(p.caption)Object.assign(caption,p.caption);if(p.fx)Obj
  if(window.applyCaption)applyCaption();if(window.applyVisual)applyVisual();toast('Projeto compartilhado aplicado — mídia continua neste aparelho')}
 try{if(location.hash.startsWith('#projeto='))applyState(JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(9))))))}catch(e){}
 function show(tab){panel.classList.add('on');let h='<div class="plus-row"><b>LuminaCut Avançado</b>'+[['asr','Transcrição arquivo'],['lib','Biblioteca'],['share','Colaborar'],['kf','Keyframes'],['fast','Export rápido']].map(x=>'<button data-t="'+x[0]+'">'+x[1]+'</button>').join('')+'<button id="plus-close">Fechar</button></div>';
- if(tab==='asr')h+='<h3>Gerar legenda do áudio do próprio vídeo</h3><p>Whisper local ouve a fala do vídeo importado e cria os segmentos sincronizados na timeline. Modelo leve baixado só ao tocar (cache nas próximas vezes); primeira vez pode demorar e usar dados. O áudio não sai do aparelho.</p><div class="plus-row"><label>Modelo <select id="asr-model"><option value="Xenova/whisper-tiny">Leve (rápido)</option><option value="Xenova/whisper-base">Preciso (pesado, opcional)</option><option value="Xenova/whisper-small">Máximo (muito pesado)</option></select></label><label>Idioma <select id="asr-lang"><option value="portuguese">Português</option><option value="english">English</option><option value="spanish">Español</option></select></label><button id="asr-go">🎬 Gerar legenda agora (Whisper local)</button><button id="asr-clear">Limpar cache do modelo</button></div><progress id="asr-prog" max="100" value="0"></progress><p id="asr-status">Pronto.</p>';
+ if(tab==='asr')h+='<h3>Gerar legenda do áudio do próprio vídeo</h3><p>Whisper local ouve a fala do vídeo importado e cria os segmentos sincronizados na timeline. Modelo leve baixado só ao tocar (cache nas próximas vezes); primeira vez pode demorar e usar dados. O áudio não sai do aparelho e não usa serviço hospedado de transcrição.</p><div class="plus-row"><label>Modelo <select id="asr-model"><option value="Xenova/whisper-tiny">Leve (rápido)</option><option value="Xenova/whisper-base">Preciso (pesado, opcional)</option><option value="Xenova/whisper-small">Máximo (muito pesado)</option></select></label><label>Idioma <select id="asr-lang"><option value="portuguese">Português</option><option value="english">English</option><option value="spanish">Español</option></select></label><button id="asr-go">🎬 Gerar legenda agora (Whisper local)</button><button id="asr-clear">Limpar cache do modelo</button></div><progress id="asr-prog" max="100" value="0"></progress><p id="asr-status">Pronto.</p>';
  if(tab==='lib'){const cats=['Shorts','Karaokê','Tutorial','Aula','Loja','Cinema','Notícia','Games','Música','Esporte','Beleza','Comida'];const cols=['#facc15','#22d3ee','#fff','#fda4af','#a7f3d0','#fde68a'];
   h+='<h3>Biblioteca própria · 120 templates</h3><div class="plus-row"><input id="lib-q" placeholder="Buscar template" aria-label="Buscar template"></div><div class="plus-grid" id="lib-grid">'
   +Array.from({length:120},(_,i)=>{const c=cats[i%12],r=['9:16','16:9','1:1','4:5'][i%4];return '<button class="plus-item" data-lib="'+i+'" data-name="'+c+' '+(Math.floor(i/12)+1)+'"><b>'+c+' '+(Math.floor(i/12)+1)+'</b>'+r+' · legenda personalizável</button>'}).join('')+'</div><p>Templates originais gerados no app: proporção, cor, fundo e preset aplicam no player.</p>';panel._cols=cols}
@@ -4855,5 +4878,6 @@ window.LuminaAeTimeline={decorate,renderKfLane,kfAdd,kfEdit,blockTimes,applyElVi
 <script src="js/lc-agulha.js?v=1" defer></script>
 <script src="js/lc-share.js?v=1" defer></script>
 <script src="js/lc-limpeza.js?v=1" defer></script>
+<script src="js/lc-pwa.js?v=1" defer></script>
 </body>
 </html>

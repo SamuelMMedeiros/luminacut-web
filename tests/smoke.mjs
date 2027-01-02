@@ -175,5 +175,42 @@ check('opção excluir título', limpeza.includes('Excluir título'));
 check('números esquerda timeline rolagem vertical', limpeza.includes('lc-tl-gutter') && limpeza.includes('sc.scrollTop = startTop'));
 check('tela limpa player maior painéis recolhíveis', limpeza.includes('.add-row{display:none') && limpeza.includes('lc-sheet-min'));
 
+
+// Estudo 02/01/2027: transcricao local, sem whisper-1 hospedado (desliga 26/02/2027)
+check('Whisper local sem servico hospedado', html.includes('Whisper local')
+  && html.includes('não usa serviço hospedado de transcrição')
+  && !html.includes('whisper-1') && !html.includes('api.openai.com'));
+check('modelos Whisper locais leve/preciso/maximo', html.includes('Xenova/whisper-tiny')
+  && html.includes('Xenova/whisper-base') && html.includes('Xenova/whisper-small'));
+
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO OK');
-process.exit(fails ? 1 : 0);
+
+// Instalável (02/01/2027): PNG/maskable/apple, OG/canonical, atalhos,
+// capturas, share_target, file_handlers e armazenamento persistente
+const manifest = JSON.parse(readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
+const iconSrcs = manifest.icons.map(i => i.src + ':' + i.purpose);
+check('manifest PNG 192/512 + maskable', iconSrcs.includes('icon-192.png:any')
+  && iconSrcs.includes('icon-512.png:any') && iconSrcs.includes('icon-maskable-512.png:maskable'));
+for (const f of ['icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','og-image.png','screenshot-home.png','screenshot-editor.png','js/lc-pwa.js']) {
+  check(`arquivo instalável ${f}`, existsSync(new URL('../' + f, import.meta.url)));
+}
+check('apple-touch-icon 180 no head', html.includes('rel="apple-touch-icon" href="apple-touch-icon.png"'));
+check('canonical + og:image absolutos', html.includes('rel="canonical" href="https://luminacut-web.netlify.app/"')
+  && html.includes('property="og:image" content="https://luminacut-web.netlify.app/og-image.png"'));
+check('atalhos do ícone (3)', Array.isArray(manifest.shortcuts) && manifest.shortcuts.length === 3);
+check('capturas no manifest (2 narrow)', Array.isArray(manifest.screenshots)
+  && manifest.screenshots.length === 2 && manifest.screenshots.every(s => s.form_factor === 'narrow'));
+check('share_target POST multipart', manifest.share_target && manifest.share_target.method === 'POST'
+  && manifest.share_target.enctype === 'multipart/form-data');
+check('file_handlers .lcut.json', JSON.stringify(manifest.file_handlers).includes('.lcut.json'));
+const pwa = readFileSync(new URL('../js/lc-pwa.js', import.meta.url), 'utf8');
+try { new vm.Script(pwa); check('sintaxe js/lc-pwa.js', true); }
+catch (e) { check('sintaxe js/lc-pwa.js: ' + e.message, false); }
+check('botão instalar + persistente + launchQueue', html.includes('id="lc-install-btn"')
+  && pwa.includes('beforeinstallprompt') && pwa.includes('storage.persist')
+  && pwa.includes('launchQueue') && pwa.includes('compartilhado'));
+const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+check('SW recebe compartilhamento com trava de tipo', sw.includes('/compartilhar')
+  && sw.includes('SHARE_MAX') && sw.includes('shareOk'));
+if (fails) { console.log(`\n${fails} FALHA(S) no bloco instalável`); process.exit(1); }
+console.log('BLOCO INSTALÁVEL OK');
