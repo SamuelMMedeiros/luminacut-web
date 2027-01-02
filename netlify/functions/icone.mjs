@@ -2041,7 +2041,9 @@ const IMAGENS = {
  
 };
 export default async (req) => {
-  const nome = new URL(req.url).searchParams.get('nome') || '';
+  const url = new URL(req.url);
+  const nome = url.searchParams.get('nome') ||
+    url.pathname.split('/').pop().replace(/\.png$/, '');
   const dados = Object.hasOwn(IMAGENS, nome) ? IMAGENS[nome] : null;
   if (!dados) return new Response('não encontrado', { status: 404 });
   return new Response(Buffer.from(dados, 'base64'), {
@@ -2051,4 +2053,9 @@ export default async (req) => {
       'X-Content-Type-Options': 'nosniff'
     }
   });
+};
+export const config = {
+  path: ['/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
+    '/apple-touch-icon.png', '/og-image.png',
+    '/screenshot-home.png', '/screenshot-editor.png']
 };
