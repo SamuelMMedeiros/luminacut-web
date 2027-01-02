@@ -2054,8 +2054,3 @@ export default async (req) => {
     }
   });
 };
-export const config = {
-  path: ['/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
-    '/apple-touch-icon.png', '/og-image.png',
-    '/screenshot-home.png', '/screenshot-editor.png']
-};

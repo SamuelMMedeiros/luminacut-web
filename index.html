@@ -898,10 +898,10 @@ function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('luminac
 async function idbPut(k,v){await openDB();return new Promise((res,rej)=>{const t=db.transaction('media','readwrite');t.objectStore('media').put(v,k);t.oncomplete=res;t.onerror=rej})}
 async function idbGet(k){await openDB();return new Promise((res,rej)=>{const q=db.transaction('media').objectStore('media').get(k);q.onsuccess=()=>res(q.result);q.onerror=rej})}
 function persist(){try{localStorage.setItem('luminacut-segs',JSON.stringify(segs));localStorage.setItem('luminacut-pro',JSON.stringify({clips:clips.map(({url,...c})=>c),curClip,aspect:window.aspect}))}catch(e){}}
-async function addFiles(files){for(const f of files){if(!f.type.startsWith('video/'))continue;const id='m'+Date.now()+Math.random().toString(36).slice(2,7);try{await idbPut(id,f)}catch(e){}
+async function addFiles(files){let falhas=0;for(const f of files){if(!f.type.startsWith('video/'))continue;const id='m'+Date.now()+Math.random().toString(36).slice(2,7);try{await idbPut(id,f)}catch(e){falhas++}
  const url=URL.createObjectURL(f);const dur=await new Promise(r=>{const v=document.createElement('video');v.preload='metadata';v.src=url;v.onloadedmetadata=()=>r(v.duration||0);v.onerror=()=>r(0)});
  clips.push({id,name:f.name,url,duration:dur,start:0,end:dur,speed:1,transition:'fade',transDur:.5});}
- if(clips.length){curClip=Math.max(0,clips.length-files.length);loadClip(curClip);persist();show('clips');toast(clips.length+' clipe(s) na timeline · mídia guardada neste aparelho')}}
+ if(clips.length){curClip=Math.max(0,clips.length-files.length);loadClip(curClip);persist();show('clips');toast(falhas?clips.length+' clipe(s) na timeline · ATENÇÃO: '+falhas+' mídia(s) NÃO guardada(s) (espaço cheio) — reimporte ao abrir':clips.length+' clipe(s) na timeline · mídia guardada neste aparelho')}}
 FI.addEventListener('change',()=>{if(FI.files.length>1||clips.length)addFiles([...FI.files]);else if(FI.files[0])setTimeout(()=>{if(!clips.length)addFiles([FI.files[0]])},50)});
 function loadClip(i,play){if(!clips[i])return;curClip=i;const c=clips[i];if(V.src!==c.url)V.src=c.url;V.playbackRate=c.speed||1;
  const go=()=>{V.currentTime=c.start;window.trim={start:c.start,end:c.end};if(window.updateTrimMarks)updateTrimMarks();$('empty-preview').classList.add('hidden');V.classList.remove('hidden');if(play)V.play().catch(()=>{})};
@@ -3181,10 +3181,12 @@ function importProjectFile(file){
  file.text().then(t=>{
   let st;try{st=JSON.parse(t)}catch(e){return toast('Arquivo inválido: não é um projeto LuminaCut (.lcut.json)')}
   if(!st||typeof st!=='object'||(!st.caption&&!st.segs&&!st.clips))return toast('Arquivo sem edição reconhecível do LuminaCut');
-  const name=st.name||file.name.replace(/\.lcut\.json$|\.json$/i,'')||'Projeto importado';
+  let name=st.name||file.name.replace(/\.lcut\.json$|\.json$/i,'')||'Projeto importado';
+  if(projects.some(x=>x.name===name))name=name+' (importado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+')';
   const p={id:'p'+Date.now(),name,duration:'—',ratio:st.aspect||'9:16',updated:'Agora',
    grad:'linear-gradient(160deg,#334155,#0f172a)',state:st};
   projects.unshift(p);saveLocal();renderProjects();
+  try{if(!JSON.parse(localStorage.getItem('luminacut-projects')||'[]').some(x=>x.id===p.id))toast('ATENÇÃO: projeto aberto, mas NÃO coube salvar na lista (espaço cheio) — baixe o .lcut.json como reserva')}catch(e){}
   if(st.audioAdv){A={...A,...st.audioAdv};saveA()}
   if(window.LuminaPlus)LuminaPlus.applyState(st);
   try{if(st.caption)Object.assign(caption,st.caption);applyCaption()}catch(e){}
@@ -4878,8 +4880,8 @@ window.LuminaAeTimeline={decorate,renderKfLane,kfAdd,kfEdit,blockTimes,applyElVi
 <script src="js/lc-agulha.js?v=1" defer></script>
 <script src="js/lc-share.js?v=1" defer></script>
 <script src="js/lc-limpeza.js?v=1" defer></script>
-<script src="js/lc-pwa.js?v=2" defer></script>
-<script src="js/lc-integridade.js?v=1" defer></script>
+<script src="js/lc-pwa.js?v=3" defer></script>
+<script src="js/lc-integridade.js?v=2" defer></script>
 <script src="js/lc-estudio-ia.js?v=1" defer></script>
 </body>
 </html>

@@ -163,16 +163,17 @@
   function restaurar(s) {
     var jobs = (s.clips || []).map(function (c) {
       return idbGet('luminacut', 'media', c.id).then(function (blob) {
-        return blob ? Object.assign({}, c, { url: URL.createObjectURL(blob) }) : null;
+        return blob ? Object.assign({}, c, { url: URL.createObjectURL(blob) })
+          : Object.assign({}, c, { url: '', mediaFaltando: true });
       });
     });
     return Promise.all(jobs).then(function (clips) {
-      var ok = clips.filter(Boolean);
+      var ok = clips.filter(function (c) { return c && c.url; });
       if (window.LuminaPro) {
         var cl = LuminaPro.clips, sg = LuminaPro.segs;
-        cl.length = 0; ok.forEach(function (c) { cl.push(c); });
+        cl.length = 0; clips.forEach(function (c) { cl.push(c); }); /* faltante fica registrado */
         sg.length = 0; (s.segs || []).forEach(function (x) { sg.push(x); });
-        if (ok.length) LuminaPro.loadClip(0);
+        if (ok.length) LuminaPro.loadClip(clips.indexOf(ok[0]));
         LuminaPro.persist();
       }
       if (s.caption && window.LuminaPlus) { try { LuminaPlus.applyState({ caption: s.caption, aspect: s.aspect }); } catch (e) {} }
@@ -195,9 +196,11 @@
   function oferecerRecuperacao() {
     return Promise.all([
       idbGet('luminacut-autosave-v2', 'kv', 'draft'),
-      idbGet('luminacut-autosave-v2', 'kv', 'draft-anterior')
+      idbGet('luminacut-autosave-v2', 'kv', 'draft-anterior'),
+      idbGet('luminacut-autosave', 'kv', 'draft') /* rascunho da versão anterior migra */
     ]).then(function (r) {
-      var s = significativo(r[0]) ? r[0] : (significativo(r[1]) ? r[1] : null);
+      var candidatos = r.filter(significativo).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      var s = candidatos[0] || null;
       if (!s) return;
       var dispensado = null;
       try { dispensado = localStorage.getItem('lc-draft-dispensado'); } catch (e) {}
@@ -210,6 +213,7 @@
         ['Descartar', function () {
           try { localStorage.setItem('lc-draft-dispensado', String(s.at)); } catch (e) {}
           idbTx('luminacut-autosave-v2', 'kv', 'readwrite', function (st) { st.delete('draft'); st.delete('draft-anterior'); }).catch(function () {});
+          idbTx('luminacut-autosave', 'kv', 'readwrite', function (st) { st.delete('draft'); }).catch(function () {});
         }]
       ]);
     }).catch(function () {});
@@ -263,6 +267,12 @@
     if (st.segs && !Array.isArray(st.segs)) return 'Legendas do arquivo estão quebradas';
     if (st.clips && !Array.isArray(st.clips)) return 'Clipes do arquivo estão quebrados';
     if ((st.segs || []).length > 5000 || (st.clips || []).length > 500) return 'Projeto grande demais para importar com segurança';
+    if (st.caption && (typeof st.caption !== 'object' || Array.isArray(st.caption))) return 'Legenda do arquivo está quebrada';
+    if (st.audioAdv && (typeof st.audioAdv !== 'object' || Array.isArray(st.audioAdv))) return 'Áudio do arquivo está quebrado';
+    var segRuim = (st.segs || []).some(function (x) { return !x || typeof x !== 'object' || !isFinite(+x.start) || !isFinite(+x.end) || typeof x.text !== 'string'; });
+    if (segRuim) return 'Segmentos de legenda do arquivo estão quebrados';
+    var clipRuim = (st.clips || []).some(function (x) { return !x || typeof x !== 'object' || !isFinite(+x.start) || !isFinite(+x.end); });
+    if (clipRuim) return 'Clipes do arquivo estão quebrados';
     return null;
   }
   function envolverImportador() {
@@ -283,6 +293,12 @@
         autosaveV2().then(function () {
           var blob = new Blob([JSON.stringify(st)], { type: 'application/json' });
           orig(new File([blob], st.name + '.lcut.json', { type: 'application/json' }));
+          /* timeline/elementos do arquivo entram de verdade (mídia faltante marcada) */
+          setTimeout(function () {
+            restaurar({ clips: st.clips || [], segs: st.segs || [], caption: st.caption || null,
+              aspect: st.aspect, elementos: st.elements || null, nome: st.name, at: Date.now() });
+            window.__lcProjetoRecebido = { nome: st.name, ate: Date.now() + 30000 };
+          }, 250);
           quotaCheck('importacao');
         });
       }).catch(function () { toast('Não consegui ler o arquivo do projeto'); });
@@ -291,6 +307,23 @@
   }
 
   /* ---------- prévia de espaço ao importar mídia ---------- */
+  var fiAssoc = $('file-input');
+  if (fiAssoc) fiAssoc.addEventListener('change', function () {
+    var rec = window.__lcProjetoRecebido;
+    if (!rec || Date.now() > rec.ate) return;
+    setTimeout(function () {
+      try {
+        if (typeof projects !== 'undefined' && Array.isArray(projects)) {
+          var dup = projects.findIndex(function (x) { return x.name !== rec.nome && !x.state && !x.id; });
+          if (dup >= 0) projects.splice(dup, 1);
+          if (typeof saveLocal === 'function') saveLocal();
+          if (typeof renderProjects === 'function') renderProjects();
+        }
+      } catch (e) {}
+      if ($('active-project-name')) $('active-project-name').textContent = rec.nome;
+      window.__lcProjetoRecebido = null;
+    }, 900);
+  });
   ['file-input', 'photo-input', 'audio-input'].forEach(function (id) {
     var input = $(id); if (!input) return;
     input.addEventListener('change', function () {

@@ -236,7 +236,7 @@ check('Estúdio IA cortes da legenda Whisper', estudio.includes('ia-clipping') &
 const integ = readFileSync(new URL('../js/lc-integridade.js', import.meta.url), 'utf8');
 try { new vm.Script(integ); check('sintaxe js/lc-integridade.js', true); }
 catch (e) { check('sintaxe js/lc-integridade.js: ' + e.message, false); }
-check('modulo integridade ligado', html.includes('js/lc-integridade.js?v=1') && html.includes('js/lc-pwa.js?v=2'));
+check('modulo integridade ligado', html.includes('js/lc-integridade.js?v=2') && html.includes('js/lc-pwa.js?v=3'));
 check('autosave vazio nao apaga rascunho', integ.includes('if (!significativo(s)) return')
   && integ.includes('draft-anterior') && integ.includes('draft-'));
 check('autosave transacao completa e falha nao marca salvo',

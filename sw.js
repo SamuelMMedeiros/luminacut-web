@@ -1,7 +1,7 @@
 /* LuminaCut PWA v10: casca pré-guardada, atualização só com aceite da
    página (sem trocar o chão no meio da edição) e receber compartilhamento
    com trava de tipo/tamanho/total e expiração. Nada sai do aparelho. */
-const CACHE = 'luminacut-v10';
+const CACHE = 'luminacut-v11';
 const SHARE_CACHE = 'luminacut-compartilhado';
 const SHARE_MAX = 4;
 const SHARE_TTL = 24 * 60 * 60 * 1000;
@@ -12,7 +12,7 @@ const CASCA = [
   '/js/lc-memoria.js?v=1', '/js/lc-interface.js?v=4', '/js/lc-texto.js?v=1',
   '/js/lc-export.js?v=4', '/js/lc-nome.js?v=2', '/js/lc-nav.js?v=3',
   '/js/lc-agulha.js?v=1', '/js/lc-share.js?v=1', '/js/lc-limpeza.js?v=1',
-  '/js/lc-pwa.js?v=2', '/js/lc-integridade.js?v=1', '/js/lc-estudio-ia.js?v=1'
+  '/js/lc-pwa.js?v=3', '/js/lc-integridade.js?v=2', '/js/lc-estudio-ia.js?v=1'
 ];
 
 self.addEventListener('install', e => {
@@ -38,7 +38,7 @@ async function limparCompartilhadoVelho() {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== SHARE_CACHE).map(k => caches.delete(k))))
+    .then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== SHARE_CACHE && !/whisper|transformers/i.test(k)).map(k => caches.delete(k))))
     .then(limparCompartilhadoVelho)
     .then(() => self.clients.claim()));
 });
@@ -56,7 +56,9 @@ async function receiveShare(request) {
   const destino = n => Response.redirect(new URL('/?compartilhado=' + n, self.location.origin).href, 303);
   try {
     const form = await request.formData();
-    const files = form.getAll('arquivos').filter(f => tipoShare(f)).slice(0, SHARE_MAX);
+    const recebidos = form.getAll('arquivos');
+    const files = recebidos.filter(f => tipoShare(f)).slice(0, SHARE_MAX);
+    const recusados = recebidos.length - files.length;
     if (!files.length) return destino('erro');
     const total = files.reduce((s, f) => s + f.size, 0);
     if (navigator.storage && navigator.storage.estimate) {
@@ -83,8 +85,14 @@ async function receiveShare(request) {
       if (res) await cache.put('/compartilhado/' + i, res.clone());
       await cache.delete('/compartilhado-novo/' + i);
     }
-    return destino(files.length);
+    return destino(files.length + (recusados ? '&recusados=' + recusados : ''));
   } catch (err) {
+    try {
+      const cache = await caches.open(SHARE_CACHE);
+      for (const key of await cache.keys()) {
+        if (new URL(key.url).pathname.startsWith('/compartilhado-novo/')) await cache.delete(key);
+      }
+    } catch (e) {}
     return destino('erro');
   }
 }

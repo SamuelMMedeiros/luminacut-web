@@ -137,38 +137,42 @@
       toast('Não consegui receber o arquivo compartilhado (tipo ou tamanho não aceito: vídeo até 512 MB, foto até 50 MB, projeto .lcut.json até 5 MB)');
       return;
     }
+    var recusados = Number(params.get('recusados') || 0);
+    if (recusados) toast(recusados + ' arquivo(s) recusado(s): tipo ou tamanho não aceito (vídeo até 512 MB, foto até 50 MB, projeto .lcut.json até 5 MB)');
     caches.open('luminacut-compartilhado').then(function (cache) {
       return cache.keys().then(function (keys) {
+        /* só chaves finais; temporário órfão de falha nunca é importado */
+        keys = keys.filter(function (k) { return /^\/compartilhado\/\d+$/.test(new URL(k.url).pathname); })
+          .sort(function (a, b) { return a.url.localeCompare(b.url); });
         if (!keys.length) { toast('Nenhum arquivo compartilhado chegou'); return null; }
         return Promise.all(keys.map(function (k) {
           return cache.match(k).then(function (res) {
             if (!res) return null;
             var name = decodeURIComponent(res.headers.get('X-Lumina-Nome') || 'compartilhado');
             return res.blob().then(function (blob) {
-              return new File([blob], name, { type: blob.type });
+              return { file: new File([blob], name, { type: blob.type }), key: k, cache: cache };
             });
           });
-        })).then(function (files) {
-          return Promise.all(keys.map(function (k) { return cache.delete(k); }))
-            .then(function () { return files.filter(Boolean); });
-        });
+        })).then(function (itens) { return itens.filter(Boolean); });
       });
-    }).then(function (files) {
+    }).then(function (itens) {
+      var files = (itens || []).map(function (i) { return i.file; });
       if (!files || !files.length) return;
       toast(files.length === 1 ? 'Arquivo recebido: ' + files[0].name
         : files.length + ' arquivos recebidos — abrindo um por vez');
       /* projeto primeiro (aplica a edição), mídia depois; um por vez,
          sem corrida de um import sobrescrever o anterior */
-      files.sort(function (a, b) {
-        var pa = /\.lcut\.json$/i.test(a.name) ? 0 : 1;
-        var pb = /\.lcut\.json$/i.test(b.name) ? 0 : 1;
+      var ordenados = itens.slice().sort(function (a, b) {
+        var pa = /\.lcut\.json$/i.test(a.file.name) ? 0 : 1;
+        var pb = /\.lcut\.json$/i.test(b.file.name) ? 0 : 1;
         return pa - pb;
       });
       var fila = Promise.resolve();
-      files.forEach(function (file) {
+      ordenados.forEach(function (item) {
         fila = fila.then(function () {
-          openReceivedFile(file);
-          return new Promise(function (r) { setTimeout(r, 1400); });
+          openReceivedFile(item.file);
+          return new Promise(function (r) { setTimeout(r, 1400); })
+            .then(function () { return item.cache.delete(item.key); }); /* apaga só depois de abrir */
         });
       });
       return fila;
@@ -179,8 +183,14 @@
   if ('launchQueue' in window && window.launchQueue.setConsumer) {
     window.launchQueue.setConsumer(function (launchParams) {
       if (!launchParams || !launchParams.files || !launchParams.files.length) return;
-      launchParams.files[0].getFile().then(openReceivedFile)
-        .catch(function () { toast('Não consegui abrir o arquivo do projeto'); });
+      var fila = Promise.resolve();
+      launchParams.files.forEach(function (handle) {
+        fila = fila.then(function () {
+          return handle.getFile().then(openReceivedFile)
+            .then(function () { return new Promise(function (r) { setTimeout(r, 1400); }); });
+        });
+      });
+      fila.catch(function () { toast('Não consegui abrir o arquivo do projeto'); });
     });
   }
 
