@@ -265,3 +265,16 @@ check('recebido abre um por vez projeto primeiro',
   pwa.includes('abrindo um por vez') && pwa.includes('projeto primeiro'));
 if (fails) { console.log(`\n${fails} FALHA(S) no bloco integridade`); process.exit(1); }
 console.log('BLOCO INTEGRIDADE OK');
+
+
+// Receitas nos recursos existentes + home (metodo Open Higgsfield MIT)
+const receitas = readFileSync(new URL('../js/lc-receitas.js', import.meta.url), 'utf8');
+try { new vm.Script(receitas); check('sintaxe js/lc-receitas.js', true); }
+catch (e) { check('sintaxe js/lc-receitas.js: ' + e.message, false); }
+check('modulo Receitas ligado e no SW', html.includes('js/lc-receitas.js?v=1') && sw.includes('/js/lc-receitas.js?v=1'));
+check('Receitas na home e no editor', receitas.includes('lc-home-recipes') && receitas.includes('#pane-edit') && receitas.includes('lc-rec-btn'));
+check('Receita aplica formato legenda cor foto camera', receitas.includes('setAspect(r.aspect)') && receitas.includes('caption.preset = r.preset') && receitas.includes('photo.filter = r.filter') && receitas.includes('applyMotion(r.motion)'));
+check('Texto vira legenda timeline e narracao', receitas.includes('LuminaPro.segs.splice') && receitas.includes('speechSynthesis') && receitas.includes('renderTimelineSelectables'));
+check('Fluxos e acervo reusados sem envio', receitas.includes('luminacut-fluxos') && receitas.includes('luminacut-estudio-historico') && !receitas.includes('fetch('));
+if (fails) { console.log(`\n${fails} FALHA(S) no bloco receitas`); process.exit(1); }
+console.log('BLOCO RECEITAS OK');

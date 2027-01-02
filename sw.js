@@ -1,7 +1,7 @@
 /* LuminaCut PWA v10: casca pré-guardada, atualização só com aceite da
    página (sem trocar o chão no meio da edição) e receber compartilhamento
    com trava de tipo/tamanho/total e expiração. Nada sai do aparelho. */
-const CACHE = 'luminacut-v11';
+const CACHE = 'luminacut-v12';
 const SHARE_CACHE = 'luminacut-compartilhado';
 const SHARE_MAX = 4;
 const SHARE_TTL = 24 * 60 * 60 * 1000;
@@ -12,7 +12,7 @@ const CASCA = [
   '/js/lc-memoria.js?v=1', '/js/lc-interface.js?v=4', '/js/lc-texto.js?v=1',
   '/js/lc-export.js?v=4', '/js/lc-nome.js?v=2', '/js/lc-nav.js?v=3',
   '/js/lc-agulha.js?v=1', '/js/lc-share.js?v=1', '/js/lc-limpeza.js?v=1',
-  '/js/lc-pwa.js?v=3', '/js/lc-integridade.js?v=2', '/js/lc-estudio-ia.js?v=1'
+  '/js/lc-pwa.js?v=3', '/js/lc-integridade.js?v=2', '/js/lc-estudio-ia.js?v=1', '/js/lc-receitas.js?v=1'
 ];
 
 self.addEventListener('install', e => {
