@@ -26,7 +26,24 @@ Auditoria ferramenta por ferramenta. Sem inflar: o que é stub está dito stub.
 
 ## Não existe / fora
 - App Android novo (APK travado por memória da máquina de build; código 0.8.0).
-- IA de difusão, biblioteca licenciada grande, colaboração em tempo real.
+- IA de difusão/vídeo por modelo, lip sync, face swap e clone de voz:
+  Open Higgsfield (MIT) roda isso com chave paga do provedor ou GPU
+  própria (modelos de GBs); no celular entrou só o equivalente local do
+  Estúdio IA (procedural/TTS/foto animada/música sintetizada), declarado.
+- Biblioteca licenciada grande, colaboração em tempo real.
+
+## Instalável + integridade (02/01/2027, Conselho das 6 IAs)
+- Instalável de verdade: PNG 192/512 + maskable + apple-touch, botão Instalar
+  (some instalado, instrução iPhone), OG/canonical, atalhos, capturas,
+  share_target (vídeo ≤512 MB, foto ≤50 MB, projeto .lcut.json ≤5 MB, máx. 4,
+  expira em 24h) e file_handlers .lcut.json.
+- P0 corrigidos: autosave vazio sobrescrevia rascunho; hash ignorava estilo/
+  trim/elementos; falha de quota era muda; recuperação não restaurava clipes
+  do rascunho e descartar não apagava; SW trocava sem aceite no meio da
+  edição; share aceitava JSON genérico de 512 MB e apagava o anterior antes
+  de gravar; importação sem limite/validação; abas disputavam sem aviso.
+- Lacuna registrada: Copilot não respondeu (captcha) nesta rodada do
+  Conselho; nenhuma resposta dele foi inventada.
 
 ## Riscos conhecidos
 - Arquivo único `index.html` (~4,6 mil linhas, 21 módulos): regressão é o

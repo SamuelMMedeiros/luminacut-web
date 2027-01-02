@@ -211,6 +211,57 @@ check('botão instalar + persistente + launchQueue', html.includes('id="lc-insta
   && pwa.includes('launchQueue') && pwa.includes('compartilhado'));
 const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 check('SW recebe compartilhamento com trava de tipo', sw.includes('/compartilhar')
-  && sw.includes('SHARE_MAX') && sw.includes('shareOk'));
+  && sw.includes('SHARE_MAX') && sw.includes('tipoShare'));
 if (fails) { console.log(`\n${fails} FALHA(S) no bloco instalável`); process.exit(1); }
 console.log('BLOCO INSTALÁVEL OK');
+
+// Estúdio IA local (referência Open Higgsfield MIT, sem código copiado)
+const estudio = readFileSync(new URL('../js/lc-estudio-ia.js', import.meta.url), 'utf8');
+try { new vm.Script(estudio); check('sintaxe js/lc-estudio-ia.js', true); }
+catch (e) { check('sintaxe js/lc-estudio-ia.js: ' + e.message, false); }
+check('módulo Estúdio IA ligado', html.includes('js/lc-estudio-ia.js?v=1'));
+check('Estúdio IA: criar/video/voz/estudios/fluxos/acervo',
+  ['criar','video','voz','estudios','fluxos','acervo'].every(t => estudio.includes("'"+t+"'")));
+check('Estúdio IA sem chave/envio e limite declarado',
+  estudio.includes('sem chave e sem enviar nada') && estudio.includes('não roda neste celular')
+  && !estudio.includes('fetch(') && !estudio.includes('api.openai.com'));
+check('Estúdio IA camera/lente/focal/abertura no prompt',
+  estudio.includes('ia-camera') && estudio.includes('ia-lens') && estudio.includes('ia-focal') && estudio.includes('ia-aperture'));
+check('Estúdio IA foto vira clipe e inicio/fim', estudio.includes('clipFromImages') && estudio.includes('ia-img2'));
+check('Estúdio IA voz do aparelho e musica WAV', estudio.includes('speechSynthesis') && estudio.includes('OfflineAudioContext') && estudio.includes('audio/wav'));
+check('Estúdio IA cortes da legenda Whisper', estudio.includes('ia-clipping') && estudio.includes('LuminaPro.segs'));
+
+// Integridade local (Conselho 02/01/2027): autosave v2, quota, importação,
+// abas, SW com aceite e share com trava de tamanho/total/expiração
+const integ = readFileSync(new URL('../js/lc-integridade.js', import.meta.url), 'utf8');
+try { new vm.Script(integ); check('sintaxe js/lc-integridade.js', true); }
+catch (e) { check('sintaxe js/lc-integridade.js: ' + e.message, false); }
+check('modulo integridade ligado', html.includes('js/lc-integridade.js?v=1') && html.includes('js/lc-pwa.js?v=2'));
+check('autosave vazio nao apaga rascunho', integ.includes('if (!significativo(s)) return')
+  && integ.includes('draft-anterior') && integ.includes('draft-'));
+check('autosave transacao completa e falha nao marca salvo',
+  integ.includes('tx.oncomplete') && integ.includes('falha não marca como salvo'));
+check('recuperacao restaura clipes do IndexedDB e descartar apaga',
+  integ.includes("idbGet('luminacut', 'media', c.id)") && integ.includes("st.delete('draft')"));
+check('quota visivel e localStorage cheio avisa',
+  integ.includes('storage.estimate') && integ.includes('Storage.prototype.setItem')
+  && integ.includes('Espaço quase cheio'));
+check('importacao validada 5MB sem proto',
+  integ.includes('PROJECT_MAX = 5 * 1024 * 1024') && integ.includes("'__proto__'")
+  && integ.includes('validarProjeto'));
+check('concorrencia abas BroadcastChannel + storage + locks',
+  integ.includes("BroadcastChannel('luminacut-integridade')") && integ.includes("e.key === 'luminacut-projects'")
+  && integ.includes('navigator.locks'));
+check('SW atualiza so com aceite', integ.includes('SKIP_WAITING')
+  && integ.includes('Nova versão do LuminaCut pronta') && sw.includes("e.data.tipo === 'SKIP_WAITING'")
+  && !sw.includes("addEventListener('install', e => { self.skipWaiting()"));
+check('SW casca precache e cacheavel sem query estranha',
+  sw.includes('CASCA') && sw.includes('cacheavel') && sw.includes("caches.match('/index.html')"));
+check('share trava projeto 5MB foto 50MB total e expira',
+  sw.includes('projeto: 5 * 1024 * 1024') && sw.includes('imagem: 50 * 1024 * 1024')
+  && sw.includes('SHARE_TTL') && sw.includes('sem-espaco') && sw.includes('compartilhado-novo'));
+check('share JSON generico nao entra', sw.includes('JSON genérico não entra'));
+check('recebido abre um por vez projeto primeiro',
+  pwa.includes('abrindo um por vez') && pwa.includes('projeto primeiro'));
+if (fails) { console.log(`\n${fails} FALHA(S) no bloco integridade`); process.exit(1); }
+console.log('BLOCO INTEGRIDADE OK');

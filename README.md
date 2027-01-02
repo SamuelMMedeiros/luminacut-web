@@ -10,6 +10,15 @@ https://luminacut-web.netlify.app/
 - Áudio avançado: waveform, offset em ms, EQ/compressor, ducking, beat,
   multitrack, keyframes de volume, LUFS aproximado.
 - Foto: corte estilo galeria, aprimorar/ajustar/filtros/retoque/colagem/moldura.
+- Estúdio IA local (referência funcional Open Higgsfield, MIT, sem código
+  copiado): arte procedural 4 variações com câmera/lente/focal/abertura no
+  prompt, foto de referência com filtro + ampliar 2x, movimento de câmera
+  no player, foto (ou início+fim) vira clipe WebM, cortes sugeridos da
+  legenda Whisper, narração com voz do aparelho, música sintetizada WAV,
+  efeito de voz local, estúdios Shorts/Anúncio/Marketing/Sem aparecer,
+  fluxos salvos com {{ideia}} e acervo buscável. Difusão/vídeo por modelo,
+  lip sync, face swap e clone de voz exigem chave paga ou GPU própria e
+  não rodam no celular: declarado na tela, sem chave e sem envio.
 - Projetos reais no aparelho (IndexedDB): renomear, duplicar, baixar
   `.lcut.json`, excluir com desfazer; autosave e recuperação de rascunho.
 - Exportação MP4/WebM sem marca d'água: preset **Rápido 720p é o padrão**
@@ -26,7 +35,8 @@ Publicação: push na `main` deste repo → Netlify publica. Sem pílula
 
 ## Desenvolvimento
 - Teste de fumaça: `node tests/smoke.mjs` (também roda no GitHub Actions).
-- PWA instalável: `manifest.webmanifest` + `sw.js` (rede primeiro, cache de reserva).
+- PWA instalável: `manifest.webmanifest` + `sw.js` (casca pré-guardada, rede primeiro na navegação, atualização só com aceite e rascunho guardado antes). Ícones PNG/maskable/apple, atalhos, capturas, compartilhar vídeo/foto/projeto para o app (`share_target`), abrir `.lcut.json` tocando no arquivo (`file_handlers`) e armazenamento persistente.
+- Integridade local (`js/lc-integridade.js`): autosave v2 com slots atual/anterior/por aba (vazio nunca apaga rascunho bom), recuperação restaurando clipes+legendas, quota visível com aviso antes de encher, importação `.lcut.json` validada (máx. 5 MB), aviso de mesmo projeto em outra aba e trava de escrita entre abas.
 - Licença: MIT (ver `LICENSE`). Bibliotecas de terceiros carregadas sob demanda
   mantêm as próprias licenças (Whisper/Transformers.js, Mediabunny MPL-2.0).
 - Modularização: hoje um `index.html` com módulos em `<script>` separados;

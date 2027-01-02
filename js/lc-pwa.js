@@ -129,8 +129,12 @@
     if (!params.has('compartilhado')) return;
     var n = params.get('compartilhado');
     history.replaceState(null, '', location.pathname);
+    if (n === 'sem-espaco') {
+      toast('Arquivo grande demais para o espaço livre deste aparelho — libere espaço e compartilhe de novo');
+      return;
+    }
     if (n === 'erro' || !window.caches) {
-      toast('Não consegui receber o arquivo compartilhado');
+      toast('Não consegui receber o arquivo compartilhado (tipo ou tamanho não aceito: vídeo até 512 MB, foto até 50 MB, projeto .lcut.json até 5 MB)');
       return;
     }
     caches.open('luminacut-compartilhado').then(function (cache) {
@@ -152,10 +156,22 @@
     }).then(function (files) {
       if (!files || !files.length) return;
       toast(files.length === 1 ? 'Arquivo recebido: ' + files[0].name
-        : files.length + ' arquivos recebidos — abrindo todos');
-      files.forEach(function (file, i) {
-        setTimeout(function () { openReceivedFile(file); }, i * 700);
+        : files.length + ' arquivos recebidos — abrindo um por vez');
+      /* projeto primeiro (aplica a edição), mídia depois; um por vez,
+         sem corrida de um import sobrescrever o anterior */
+      files.sort(function (a, b) {
+        var pa = /\.lcut\.json$/i.test(a.name) ? 0 : 1;
+        var pb = /\.lcut\.json$/i.test(b.name) ? 0 : 1;
+        return pa - pb;
       });
+      var fila = Promise.resolve();
+      files.forEach(function (file) {
+        fila = fila.then(function () {
+          openReceivedFile(file);
+          return new Promise(function (r) { setTimeout(r, 1400); });
+        });
+      });
+      return fila;
     }).catch(function () { toast('Não consegui abrir o arquivo compartilhado'); });
   }
 
