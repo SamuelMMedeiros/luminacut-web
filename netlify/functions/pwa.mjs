@@ -126,7 +126,14 @@ const ARQUIVOS = {
 };
 export default async (req) => {
   const url = new URL(req.url);
-  const nome = url.searchParams.get('nome') || '';
+  /* No rewrite do Netlify a query do destino nao chega na funcao (chega a
+     query original); o caminho original sim. Mesmo padrao da funcao icone. */
+  const porCaminho = {
+    '/manifest.webmanifest': 'manifest',
+    '/sw.js': 'sw',
+    '/icon.svg': 'icon'
+  };
+  const nome = url.searchParams.get('nome') || porCaminho[url.pathname] || '';
   const arq = Object.hasOwn(ARQUIVOS, nome) ? ARQUIVOS[nome] : null;
   if (!arq) return new Response('não encontrado', { status: 404 });
   return new Response(Buffer.from(arq.dados, 'base64'), {
