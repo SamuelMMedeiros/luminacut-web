@@ -1,5 +1,6 @@
 /* LuminaCut limpeza: apaga título padrão salvo, exclui título, números à
-   esquerda da timeline (alça de rolagem vertical) e tela limpa/player maior. */
+   esquerda + barra de rolagem vertical visível/arrastável da timeline,
+   recolher só com setinha (chevron) e tela limpa/player maior. */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -99,7 +100,19 @@
     /* painel recolhível e mais baixo */
     '#view-editor .tool-sheet{max-height:30dvh!important}',
     '#view-editor.lc-sheet-min .tool-sheet #tool-panel-body{display:none!important}',
-    '#lc-sheet-toggle{min-width:44px;min-height:36px;border-radius:999px;background:#262626;color:#fff;border:1px solid #3a3a3a;font-weight:800}',
+    '#lc-sheet-toggle{width:44px;height:44px;min-width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#262626;color:#fff;border:1px solid #3a3a3a;cursor:pointer}',
+    '#lc-sheet-toggle svg{width:22px;height:22px;transition:transform .18s ease}',
+    '#view-editor.lc-sheet-min #lc-sheet-toggle svg{transform:rotate(180deg)}',
+    /* barra de rolagem vertical visível da timeline (direita, arrastável) */
+    '#lc-tl-vscroll{position:absolute;right:2px;width:20px;z-index:49;display:flex;justify-content:center;touch-action:none;cursor:pointer}',
+    '#lc-tl-vscroll .lc-vtrack{position:relative;width:8px;height:100%;border-radius:99px;background:#2b2b2b;border:1px solid #3d3d3d}',
+    '#lc-tl-vscroll .lc-vthumb{position:absolute;left:0;width:100%;min-height:36px;border-radius:99px;background:#a3a3a3;box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}',
+    '#lc-tl-vscroll:active .lc-vthumb,#lc-tl-vscroll:focus-visible .lc-vthumb{background:#facc15}',
+    '#lc-tl-vscroll:focus-visible{outline:2px solid #facc15;outline-offset:1px;border-radius:99px}',
+    '#view-editor .timeline-scroll{padding-right:24px!important;scrollbar-width:auto!important;scrollbar-color:#737373 #1c1c1c!important}',
+    '#view-editor .timeline-scroll::-webkit-scrollbar{width:10px!important;height:10px!important;display:block!important}',
+    '#view-editor .timeline-scroll::-webkit-scrollbar-track{background:#1c1c1c;border-radius:99px}',
+    '#view-editor .timeline-scroll::-webkit-scrollbar-thumb{background:#737373;border-radius:99px;border:2px solid #1c1c1c}',
     /* barra de ferramentas enxuta */
     '#view-editor .editor-toolbar button{min-height:50px!important}',
     /* números à esquerda da timeline */
@@ -118,12 +131,18 @@
     var h3 = sheet.querySelector('h3');
     if (!h3) return;
     var b = document.createElement('button');
-    b.type = 'button'; b.id = 'lc-sheet-toggle'; b.textContent = 'Recolher';
-    b.setAttribute('aria-label', 'Recolher ou mostrar painel da ferramenta');
+    b.type = 'button'; b.id = 'lc-sheet-toggle';
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+    b.title = 'Recolher painel';
+    b.setAttribute('aria-label', 'Recolher painel da ferramenta');
+    b.setAttribute('aria-expanded', 'true');
     b.onclick = function () {
       var ed = $('view-editor');
       ed.classList.toggle('lc-sheet-min');
-      b.textContent = ed.classList.contains('lc-sheet-min') ? 'Mostrar' : 'Recolher';
+      var min = ed.classList.contains('lc-sheet-min');
+      b.title = min ? 'Mostrar painel' : 'Recolher painel';
+      b.setAttribute('aria-label', b.title + ' da ferramenta');
+      b.setAttribute('aria-expanded', String(!min));
       if (window.__lcFitLayout) __lcFitLayout();
     };
     h3.appendChild(b);
@@ -175,8 +194,78 @@
     if (sc && gutterInner) gutterInner.style.transform = 'translateY(' + (-sc.scrollTop) + 'px)';
   }
 
-  function tick() { migrarSalvos(); botaoExcluirTitulo(); togglePainel(); montarNumeros(); }
+  /* ---------- 5) barra de rolagem vertical visível + drag and drop ---------- */
+  var vbar = null, vthumb = null;
+  function montarBarraVertical() {
+    var wrap = $('timeline-wrap'), sc = $('timeline-scroll');
+    if (!wrap || !sc) return;
+    if (!vbar) {
+      vbar = document.createElement('div');
+      vbar.id = 'lc-tl-vscroll';
+      vbar.setAttribute('role', 'slider');
+      vbar.setAttribute('tabindex', '0');
+      vbar.setAttribute('aria-label', 'Rolagem vertical da timeline — arraste para ver mais trilhas');
+      vbar.setAttribute('aria-valuemin', '0');
+      vbar.setAttribute('aria-valuemax', '100');
+      vbar.innerHTML = '<div class="lc-vtrack"><div class="lc-vthumb"></div></div>';
+      wrap.appendChild(vbar);
+      vthumb = vbar.querySelector('.lc-vthumb');
+      var drag = null;
+      function irPara(clientY, pegada) {
+        var r = vbar.getBoundingClientRect();
+        var max = sc.scrollHeight - sc.clientHeight;
+        if (max <= 0 || r.height <= 0) return;
+        var thumbH = vthumb.offsetHeight;
+        var y = Math.min(Math.max(clientY - r.top - pegada, 0), Math.max(0, r.height - thumbH));
+        sc.scrollTop = (y / Math.max(1, r.height - thumbH)) * max;
+      }
+      vbar.addEventListener('pointerdown', function (e) {
+        var tr = vthumb.getBoundingClientRect();
+        var pegada = (e.clientY >= tr.top && e.clientY <= tr.bottom)
+          ? e.clientY - tr.top : vthumb.offsetHeight / 2;
+        drag = { id: e.pointerId, pegada: pegada };
+        try { vbar.setPointerCapture(e.pointerId); } catch (err) {}
+        irPara(e.clientY, pegada);
+        e.preventDefault(); e.stopPropagation();
+      });
+      vbar.addEventListener('pointermove', function (e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        irPara(e.clientY, drag.pegada);
+        e.preventDefault();
+      });
+      ['pointerup', 'pointercancel'].forEach(function (ev) {
+        vbar.addEventListener(ev, function () { drag = null; });
+      });
+      vbar.addEventListener('wheel', function (e) { sc.scrollTop += e.deltaY; e.preventDefault(); }, { passive: false });
+      vbar.addEventListener('keydown', function (e) {
+        var passo = Math.max(40, sc.clientHeight * 0.8);
+        if (e.key === 'ArrowDown' || e.key === 'PageDown') { sc.scrollTop += passo; e.preventDefault(); }
+        else if (e.key === 'ArrowUp' || e.key === 'PageUp') { sc.scrollTop -= passo; e.preventDefault(); }
+        else if (e.key === 'Home') { sc.scrollTop = 0; e.preventDefault(); }
+        else if (e.key === 'End') { sc.scrollTop = sc.scrollHeight; e.preventDefault(); }
+      });
+      sc.addEventListener('scroll', pintarBarraVertical, { passive: true });
+    }
+    vbar.style.top = sc.offsetTop + 'px';
+    vbar.style.height = sc.offsetHeight + 'px';
+    pintarBarraVertical();
+  }
+  function pintarBarraVertical() {
+    var sc = $('timeline-scroll');
+    if (!sc || !vbar || !vthumb) return;
+    var max = sc.scrollHeight - sc.clientHeight;
+    var trilho = vbar.clientHeight || sc.clientHeight;
+    /* sempre visível: sem transbordo, o polegar ocupa a trilha toda */
+    var thumbH = max > 0 ? Math.max(36, Math.round(trilho * sc.clientHeight / sc.scrollHeight)) : trilho;
+    thumbH = Math.min(thumbH, trilho);
+    var y = max > 0 ? Math.round((trilho - thumbH) * sc.scrollTop / max) : 0;
+    vthumb.style.height = thumbH + 'px';
+    vthumb.style.top = y + 'px';
+    vbar.setAttribute('aria-valuenow', String(max > 0 ? Math.round(100 * sc.scrollTop / max) : 0));
+  }
+
+  function tick() { migrarSalvos(); botaoExcluirTitulo(); togglePainel(); montarNumeros(); montarBarraVertical(); }
   tick();
   setInterval(tick, 900);
-  window.LuminaLimpeza = { migrar: migrarSalvos, numeros: montarNumeros };
+  window.LuminaLimpeza = { migrar: migrarSalvos, numeros: montarNumeros, barraVertical: montarBarraVertical };
 })();

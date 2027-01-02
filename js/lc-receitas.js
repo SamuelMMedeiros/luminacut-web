@@ -1,4 +1,4 @@
-/* LuminaCut Receitas (02/01/2027)
+/* LuminaCut Estilos prontos (02/01/2027)
    Método consolidado inspirado no Open Higgsfield (MIT): presets nomeados,
    câmera como parâmetro, workflow reutilizável e acervo — aplicado aos
    recursos que o LuminaCut já tem (legenda, formato, cor, foto, voz,
@@ -42,7 +42,7 @@
 #lc-home-recipes button span{color:#cbd5e1;font-size:13px;line-height:1.4}`;
   document.head.appendChild(style);
   const panel = document.createElement('section');
-  panel.id = 'lc-rec-panel'; panel.setAttribute('aria-label', 'Receitas do LuminaCut');
+  panel.id = 'lc-rec-panel'; panel.setAttribute('aria-label', 'Estilos prontos do LuminaCut');
   document.body.appendChild(panel);
 
   function record(kind, title) {
@@ -62,9 +62,9 @@
     try { photo.filter = r.filter; photo.bri = r.bri; photo.con = r.con; photo.sat = r.sat; photo.ratio = r.aspect.replace(':', '/'); applyPhoto(); } catch (e) {}
     applyMotion(r.motion);
     store.set('luminacut-receita-atual', r.id);
-    record('receita', r.name + ' · ' + r.camera);
+    record('estilo pronto', r.name + ' · ' + r.camera);
     if (open && window.openEditor) openEditor();
-    toast('Receita “' + r.name + '” aplicada no player');
+    toast('Estilo “' + r.name + '” aplicado no player');
   }
   function splitCaption(text) {
     const words = String(text || '').trim().split(/\s+/).filter(Boolean);
@@ -94,10 +94,10 @@
   function render() {
     const flows = store.get('luminacut-fluxos', []);
     const hist = store.get('luminacut-estudio-historico', []).slice(0, 12);
-    panel.innerHTML = '<h3>Receitas</h3><p class="note">Preset completo nos recursos que já existem: formato, legenda, cor da foto/vídeo e movimento de câmera. Um toque aplica e fica no acervo pra reusar.</p>'
+    panel.innerHTML = '<h3>Estilos prontos</h3><p class="note">Preset completo nos recursos que já existem: formato, legenda, cor da foto/vídeo e movimento de câmera. Um toque aplica e fica no acervo pra reusar.</p>'
       + '<div class="grid">' + RECIPES.map(r => '<button type="button" class="card" data-rec="' + r.id + '"><b>' + esc(r.name) + '</b><span>' + esc(r.desc) + '<br>' + esc(r.camera) + '</span></button>').join('') + '</div>'
       + '<label>Texto vira legenda + narração<textarea id="lc-rec-text" placeholder="Cole o roteiro. Eu divido em trechos na timeline e leio com a voz do aparelho."></textarea></label>'
-      + '<div class="row"><button type="button" class="chip" id="lc-rec-caption">Criar legenda na timeline</button><button type="button" class="chip" id="lc-rec-speak">Ouvir narração</button><button type="button" class="chip" id="lc-rec-copy">Copiar prompt da receita atual</button></div>'
+      + '<div class="row"><button type="button" class="chip" id="lc-rec-caption">Criar legenda na timeline</button><button type="button" class="chip" id="lc-rec-speak">Ouvir narração</button><button type="button" class="chip" id="lc-rec-copy">Copiar prompt do estilo atual</button></div>'
       + '<p class="note">Fluxos salvos reusam a mesma ideia em vários passos.</p>'
       + '<div class="row">' + (flows.length ? flows.map((f, i) => '<button type="button" class="chip" data-flow="' + i + '">Rodar: ' + esc(f.name) + '</button>').join('') : '<span class="note">Nenhum fluxo salvo ainda. Crie no Estúdio IA → Fluxos.</span>') + '</div>'
       + '<div id="lc-rec-out"></div>'
@@ -110,7 +110,7 @@
     panel.querySelector('#lc-rec-copy').onclick = async () => {
       const r = RECIPES.find(x => x.id === store.get('luminacut-receita-atual', 'shorts')) || RECIPES[0];
       await navigator.clipboard.writeText(r.name + ': ' + r.desc + ', câmera ' + r.camera + ', formato ' + r.aspect).catch(() => {});
-      toast('Prompt da receita copiado');
+      toast('Prompt do estilo copiado');
     };
     panel.querySelectorAll('[data-flow]').forEach(b => b.onclick = () => {
       const f = flows[+b.dataset.flow]; const idea = panel.querySelector('#lc-rec-text').value.trim() || 'tema de hoje';
@@ -125,15 +125,15 @@
     const strip = document.getElementById('options-strip');
     if (strip && !document.getElementById('lc-rec-btn')) {
       const b = document.createElement('button');
-      b.id = 'lc-rec-btn'; b.type = 'button'; b.textContent = 'Receitas';
-      b.setAttribute('aria-label', 'Receitas: presets completos de formato, legenda, cor e câmera');
+      b.id = 'lc-rec-btn'; b.type = 'button'; b.textContent = 'Estilos';
+      b.setAttribute('aria-label', 'Estilos prontos: presets completos de formato, legenda, cor e câmera');
       b.onclick = openPanel; strip.appendChild(b);
     }
     if (!document.getElementById('lc-home-recipes')) {
       const host = document.querySelector('#pane-edit') || document.body;
       const box = document.createElement('section');
-      box.id = 'lc-home-recipes'; box.setAttribute('aria-label', 'Receitas rápidas');
-      box.innerHTML = '<h3>Comece por uma receita</h3><p>Formato, legenda, cor e câmera prontos. Toque e já entra no editor.</p><div class="rail">'
+      box.id = 'lc-home-recipes'; box.setAttribute('aria-label', 'Estilos prontos' );
+      box.innerHTML = '<h3>Comece por um estilo pronto</h3><p>Formato, legenda, cor e câmera prontos. Toque e já entra no editor.</p><div class="rail">'
         + RECIPES.map(r => '<button type="button" data-home-rec="' + r.id + '"><b>' + esc(r.name) + '</b><span>' + esc(r.desc) + '</span></button>').join('') + '</div>';
       box.querySelectorAll('[data-home-rec]').forEach(b => b.onclick = () => applyRecipe(RECIPES.find(r => r.id === b.dataset.homeRec), true));
       const anchor = host.querySelector('.tools-grid') || host.firstElementChild;
@@ -144,5 +144,5 @@
   const obs = new MutationObserver(() => { if (mounting) return; mounting = true; requestAnimationFrame(() => { mount(); mounting = false; }); });
   obs.observe(document.body, { childList: true, subtree: false });
   mount();
-  window.LuminaReceitas = { recipes: RECIPES, apply: id => applyRecipe(RECIPES.find(r => r.id === id), false), open: openPanel, splitCaption };
+  window.LuminaEstilos = { recipes: RECIPES, apply: id => applyRecipe(RECIPES.find(r => r.id === id), false), open: openPanel, splitCaption };
 })();

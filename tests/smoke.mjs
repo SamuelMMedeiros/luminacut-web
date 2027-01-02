@@ -169,7 +169,7 @@ check('compartilhar YouTube/Instagram/TikTok/outros',
 const limpeza = readFileSync(new URL('../js/lc-limpeza.js', import.meta.url), 'utf8');
 try { new vm.Script(limpeza); check('sintaxe js/lc-limpeza.js', true); }
 catch (e) { check('sintaxe js/lc-limpeza.js: ' + e.message, false); }
-check('módulo limpeza ligado', html.includes('js/lc-limpeza.js?v=1'));
+check('módulo limpeza ligado', html.includes('js/lc-limpeza.js?v=2'));
 check('migra/apaga título padrão salvo', limpeza.includes("PADRAO = 'Título da composição'") && limpeza.includes('migrarSalvos'));
 check('opção excluir título', limpeza.includes('Excluir título'));
 check('números esquerda timeline rolagem vertical', limpeza.includes('lc-tl-gutter') && limpeza.includes('sc.scrollTop = startTop'));
@@ -267,17 +267,19 @@ if (fails) { console.log(`\n${fails} FALHA(S) no bloco integridade`); process.ex
 console.log('BLOCO INTEGRIDADE OK');
 
 
-// Receitas nos recursos existentes + home (metodo Open Higgsfield MIT)
+// Estilos prontos nos recursos existentes + home (metodo Open Higgsfield MIT)
 const receitas = readFileSync(new URL('../js/lc-receitas.js', import.meta.url), 'utf8');
 try { new vm.Script(receitas); check('sintaxe js/lc-receitas.js', true); }
 catch (e) { check('sintaxe js/lc-receitas.js: ' + e.message, false); }
-check('modulo Receitas ligado e no SW', html.includes('js/lc-receitas.js?v=1') && sw.includes('/js/lc-receitas.js?v=1'));
-check('Receitas na home e no editor', receitas.includes('lc-home-recipes') && receitas.includes('#pane-edit') && receitas.includes('lc-rec-btn'));
-check('Receita aplica formato legenda cor foto camera', receitas.includes('setAspect(r.aspect)') && receitas.includes('caption.preset = r.preset') && receitas.includes('photo.filter = r.filter') && receitas.includes('applyMotion(r.motion)'));
+check('modulo Estilos ligado e no SW', html.includes('js/lc-receitas.js?v=2') && sw.includes('/js/lc-receitas.js?v=2'));
+check('Estilos prontos na home e no editor, sem termo receita', receitas.includes('lc-home-recipes') && receitas.includes('#pane-edit') && receitas.includes('lc-rec-btn') && receitas.includes('Comece por um estilo pronto') && !/receita/i.test(receitas.replace(/luminacut-receita-atual/g,'')));
+check('Estilo aplica formato legenda cor foto camera', receitas.includes('setAspect(r.aspect)') && receitas.includes('caption.preset = r.preset') && receitas.includes('photo.filter = r.filter') && receitas.includes('applyMotion(r.motion)'));
 check('Texto vira legenda timeline e narracao', receitas.includes('LuminaPro.segs.splice') && receitas.includes('speechSynthesis') && receitas.includes('renderTimelineSelectables'));
 check('Fluxos e acervo reusados sem envio', receitas.includes('luminacut-fluxos') && receitas.includes('luminacut-estudio-historico') && !receitas.includes('fetch('));
 if (fails) { console.log(`\n${fails} FALHA(S) no bloco receitas`); process.exit(1); }
-console.log('BLOCO RECEITAS OK');
+check('barra vertical timeline visivel e arrastavel', limpeza.includes('lc-tl-vscroll') && limpeza.includes('lc-vthumb') && limpeza.includes('setPointerCapture') && limpeza.includes('Rolagem vertical da timeline'));
+check('recolher so setinha chevron', limpeza.includes('lc-sheet-toggle') && limpeza.includes('m6 9 6 6 6-6') && !limpeza.includes("textContent = 'Recolher'") && html.includes('lc-chev-btn') && !html.includes("textContent='Recolher timeline'"));
+console.log('BLOCO ESTILOS OK');
 const pwaFn = readFileSync(new URL('../netlify/functions/pwa.mjs', import.meta.url), 'utf8');
 const toml = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
 check('manifest/sw/icon servidos por funcao (raiz publicada nao entrega)',
